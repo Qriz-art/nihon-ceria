@@ -29,12 +29,6 @@ jobs:
       - name: Install Android SDK packages
         run: sdkmanager "platform-tools" "platforms;android-36" "build-tools;36.0.0" || true
 
-      - name: Generate debug keystore
-        run: |
-          keytool -genkeypair -v -keystore debug.keystore -storepass android \
-            -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 \
-            -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
-
       - name: Create .env
         run: echo "WORKER_BASE_URL=${{ vars.WORKER_BASE_URL || 'https://nihongo-premium-api.adioebipu.workers.dev' }}" > .env
 

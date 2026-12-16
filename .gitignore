@@ -19,5 +19,5 @@ local.properties
 !.env.example
 *.jks
 *.keystore
-debug.keystore
+!debug.keystore
 *-debug.log
