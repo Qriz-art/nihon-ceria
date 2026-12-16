@@ -31,7 +31,7 @@ data class UserProfile(
   val userId: String = "",
   val nickname: String = "",
   val email: String? = null,
-  @PropertyName("isPremium") val isPremium: Boolean = false,
+  @get:PropertyName("isPremium") val isPremium: Boolean = false,
   val premiumSince: Timestamp? = null,
   @ServerTimestamp val createdAt: Timestamp? = null,
   @ServerTimestamp val updatedAt: Timestamp? = null,
