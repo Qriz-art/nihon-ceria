@@ -385,6 +385,13 @@ fun NihongoCeriaApp(
     }
   }
 
+  val noticeMessage by viewModel.noticeMessage.collectAsStateWithLifecycle()
+  androidx.compose.runtime.LaunchedEffect(noticeMessage) {
+    val message = noticeMessage ?: return@LaunchedEffect
+    viewModel.clearNoticeMessage()
+    snackbarHostState.showSnackbar(message)
+  }
+
   val speak: (String) -> Unit = { text ->
     val played = ttsHelper.speak(text)
     if (!played && !hasShownTtsWarning) {

@@ -13,6 +13,7 @@ import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.FirebaseFirestoreException
 import com.google.firebase.firestore.IgnoreExtraProperties
+import com.google.firebase.firestore.PropertyName
 import com.google.firebase.firestore.ServerTimestamp
 import com.google.firebase.firestore.snapshots
 import kotlinx.coroutines.CancellationException
@@ -30,7 +31,7 @@ data class UserProfile(
   val userId: String = "",
   val nickname: String = "",
   val email: String? = null,
-  val isPremium: Boolean = false,
+  @PropertyName("isPremium") val isPremium: Boolean = false,
   val premiumSince: Timestamp? = null,
   @ServerTimestamp val createdAt: Timestamp? = null,
   @ServerTimestamp val updatedAt: Timestamp? = null,

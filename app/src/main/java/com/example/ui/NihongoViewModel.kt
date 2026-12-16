@@ -258,6 +258,9 @@ data class KanjiWriteTestUiState(
 
 class NihongoViewModel(private val repository: JapaneseLearningRepository) : ViewModel() {
 
+  private val _noticeMessage = MutableStateFlow<String?>(null)
+  val noticeMessage: StateFlow<String?> = _noticeMessage.asStateFlow()
+
   private val _kanaType = MutableStateFlow(KanaType.HIRAGANA)
   private val _kanaGroup = MutableStateFlow(KanaGroup.GOJUON)
   private val _jlptLevel = MutableStateFlow(JlptLevel.N5)
@@ -351,8 +354,18 @@ class NihongoViewModel(private val repository: JapaneseLearningRepository) : Vie
 
   fun refreshPremiumContent(force: Boolean = true) {
     viewModelScope.launch {
-      repository.syncPremiumContent(force = force).onFailure { /* tetap pakai cache */ }
+      repository
+        .syncPremiumContent(force = force)
+        .onSuccess { _noticeMessage.value = null }
+        .onFailure {
+          _noticeMessage.value =
+            "Materi premium gagal dimuat. Periksa koneksi internet lalu coba lagi."
+        }
     }
+  }
+
+  fun clearNoticeMessage() {
+    _noticeMessage.value = null
   }
 
   fun clearPremiumContent() {
@@ -1636,7 +1649,11 @@ class NihongoViewModel(private val repository: JapaneseLearningRepository) : Vie
         .shuffled()
         .take(10)
 
-    if (levelPool.isEmpty()) return
+    if (levelPool.isEmpty()) {
+      _noticeMessage.value =
+        "Belum ada Kanji ${level.badgeText} untuk diuji. Buka materi premium sekali agar data tersinkron."
+      return
+    }
 
     val questions =
       levelPool.map { item ->
