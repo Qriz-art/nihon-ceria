@@ -1,0 +1,30 @@
+<resources>
+    <string name="app_name">Nihongo Ceria</string>
+    <string name="nav_home">Beranda</string>
+    <string name="nav_hafalan">Hafalan</string>
+    <string name="nav_daily_quiz">Kuis Harian</string>
+    <string name="nav_settings">Pengaturan</string>
+    <string name="nav_kana">Kana</string>
+    <string name="nav_jlpt">N5-N3</string>
+    <string name="nav_story">Cerita</string>
+    <string name="nav_flashcard">Flashcard</string>
+    <string name="nav_quiz">Kuis</string>
+    <string name="tts_unavailable">Suara Jepang belum tersedia di perangkat ini, yuk baca romaji-nya!</string>
+    <string name="auth_welcome_title">Selamat Datang di Nihongo Ceria!</string>
+    <string name="auth_welcome_subtitle">Masuk dengan akun Google untuk menyimpan nama panggilanmu dan memulai petualangan belajar bahasa Jepang.</string>
+    <string name="auth_google_button">Masuk dengan Google</string>
+    <string name="auth_signing_in">Menghubungkan akun Google...</string>
+    <string name="nickname_setup_title">Siapa Nama Panggilanmu?</string>
+    <string name="nickname_setup_subtitle">Nama panggilanmu akan digunakan untuk menyapamu di beranda Nihongo Ceria.</string>
+    <string name="nickname_field_label">Nama Panggilan</string>
+    <string name="nickname_field_placeholder">Contoh: Budi, Sari, Kenji</string>
+    <string name="nickname_save_button">Simpan &amp; Mulai Belajar</string>
+    <string name="nickname_switch_account">Ganti Akun Google</string>
+    <string name="nickname_empty_error">Nama panggilan tidak boleh kosong.</string>
+    <string name="nickname_length_error">Nama panggilan maksimal 30 karakter.</string>
+    <string name="ohayou_greeting_with_name">おはよう %1$s-san</string>
+    <string name="ohayou_greeting_default">おはよう！</string>
+    <string name="settings_account_title">Akun &amp; Nama Panggilan</string>
+    <string name="settings_edit_nickname">Ubah Nama</string>
+    <string name="settings_sign_out">Keluar</string>
+</resources>

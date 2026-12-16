@@ -1,0 +1,40 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Profil pengguna Nihongo Ceria yang menyimpan nama panggilan untuk sapaan Ohayou.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "UID pengguna Firebase Authentication yang terhubung dengan akun Google."
+        },
+        "nickname": {
+          "type": "string",
+          "description": "Nama panggilan pengguna (1-30 karakter) yang ditampilkan pada sapaan Ohayou."
+        },
+        "email": {
+          "type": "string",
+          "description": "Email Google pengguna (opsional, maksimal 254 karakter)."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Waktu pembuatan profil dari FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Waktu pembaruan terakhir dari FieldValue.serverTimestamp()."
+        }
+      },
+      "required": ["userId", "nickname", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Dokumen profil pengguna privat berisi nama panggilan dan email akun Google."
+    }
+  }
+}
