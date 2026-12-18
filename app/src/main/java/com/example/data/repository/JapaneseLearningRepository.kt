@@ -130,6 +130,7 @@ class JapaneseLearningRepository(
         choukai = mapped.choukai.filter { it.level != JlptLevel.N5 },
         examCurated = mapped.examCurated.filter { it.level != JlptLevel.N5 },
         examGrammar = mapped.examGrammar.filter { it.level != JlptLevel.N5 },
+        dailyExam = mapped.dailyExam,
       )
     _contentVersion.value = _contentVersion.value + 1
   }

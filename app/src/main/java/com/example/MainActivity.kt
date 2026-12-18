@@ -388,8 +388,8 @@ fun NihongoCeriaApp(
   val noticeMessage by viewModel.noticeMessage.collectAsStateWithLifecycle()
   androidx.compose.runtime.LaunchedEffect(noticeMessage) {
     val message = noticeMessage ?: return@LaunchedEffect
-    viewModel.clearNoticeMessage()
     snackbarHostState.showSnackbar(message)
+    viewModel.clearNoticeMessage()
   }
 
   val speak: (String) -> Unit = { text ->
@@ -629,6 +629,7 @@ fun NihongoCeriaApp(
                     state = uiState.dailyExam,
                     nickname = nickname,
                     isPremium = isPremium,
+                    availableQuestions = viewModel.dailyExamQuestionCount(uiState.dailyExam.selectedLevel),
                     streakDays = uiState.stats.dailyStreak,
                     lastScore = uiState.stats.lastDailyQuizScore,
                     isDoneToday = uiState.stats.lastDailyQuizDate == uiState.dailyExam.todayDate,

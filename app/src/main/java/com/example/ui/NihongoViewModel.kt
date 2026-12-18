@@ -703,6 +703,8 @@ class NihongoViewModel(private val repository: JapaneseLearningRepository) : Vie
     _dailyExamState.update { it.copy(selectedLevel = level) }
   }
 
+  fun dailyExamQuestionCount(level: JlptLevel): Int = repository.getDailyExamByLevel(level).size
+
   fun startDailyExam(level: JlptLevel = _dailyExamState.value.selectedLevel) {
     dailyExamTimerJob?.cancel()
     val today = repository.getTodayDateString()

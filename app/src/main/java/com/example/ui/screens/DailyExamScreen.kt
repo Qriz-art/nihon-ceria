@@ -123,6 +123,7 @@ fun DailyExamScreen(
   state: DailyExamUiState,
   nickname: String,
   isPremium: Boolean,
+  availableQuestions: Int,
   streakDays: Int,
   lastScore: Int,
   isDoneToday: Boolean,
@@ -144,6 +145,7 @@ fun DailyExamScreen(
       DailyExamLobby(
         state = state,
         isPremium = isPremium,
+        availableQuestions = availableQuestions,
         streakDays = streakDays,
         lastScore = lastScore,
         isDoneToday = isDoneToday,
@@ -180,6 +182,7 @@ fun DailyExamScreen(
 private fun DailyExamLobby(
   state: DailyExamUiState,
   isPremium: Boolean,
+  availableQuestions: Int,
   streakDays: Int,
   lastScore: Int,
   isDoneToday: Boolean,
@@ -354,6 +357,14 @@ private fun DailyExamLobby(
           )
         }
       }
+
+      Text(
+        text =
+          if (availableQuestions > 0) "$availableQuestions soal ${level.badgeText} tersedia"
+          else "Soal ${level.badgeText} belum termuat - tarik materi premium dulu",
+        style = MaterialTheme.typography.labelLarge,
+        color = if (availableQuestions > 0) palette.dark else SunnyGoldDark,
+      )
 
       ToyButton(
         text =
