@@ -115,6 +115,7 @@ data class DailyQuizUiState(
 enum class LevelWorkspaceTab(val label: String) {
   KANJI("Kanji"),
   VOCAB("Kosakata"),
+  PARTIKEL("Partikel"),
   WRITE("Tulis"),
   FLASHCARD("Flashcard"),
 }

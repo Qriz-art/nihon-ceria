@@ -30,12 +30,14 @@ import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.ArrowForward
 import androidx.compose.material.icons.outlined.Draw
 import androidx.compose.material.icons.outlined.GridView
+import androidx.compose.material.icons.outlined.Link
 import androidx.compose.material.icons.outlined.MenuBook
 import androidx.compose.material.icons.outlined.Style
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Draw
 import androidx.compose.material.icons.rounded.GridView
+import androidx.compose.material.icons.rounded.Link
 import androidx.compose.material.icons.rounded.LocalFireDepartment
 import androidx.compose.material.icons.rounded.MenuBook
 import androidx.compose.material.icons.rounded.PlayArrow
@@ -79,6 +81,7 @@ import com.example.data.model.FlashcardDeckType
 import com.example.data.model.JlptLevel
 import com.example.data.model.KanjiItem
 import com.example.data.model.LevelFilter
+import com.example.data.model.ParticleItem
 import com.example.data.model.VocabItem
 import com.example.ui.JlptTab
 import com.example.ui.LevelWorkspaceTab
@@ -122,6 +125,7 @@ private val levelNavDests =
   listOf(
     LevelNavDest(LevelWorkspaceTab.KANJI, Icons.Rounded.GridView, Icons.Outlined.GridView),
     LevelNavDest(LevelWorkspaceTab.VOCAB, Icons.Rounded.MenuBook, Icons.Outlined.MenuBook),
+    LevelNavDest(LevelWorkspaceTab.PARTIKEL, Icons.Rounded.Link, Icons.Outlined.Link),
     LevelNavDest(LevelWorkspaceTab.WRITE, Icons.Rounded.Draw, Icons.Outlined.Draw),
     LevelNavDest(LevelWorkspaceTab.FLASHCARD, Icons.Rounded.Style, Icons.Outlined.Style),
   )
@@ -131,6 +135,7 @@ fun LevelWorkspaceScreen(
   workspaceState: LevelWorkspaceUiState,
   allKanji: List<KanjiItem>,
   allVocab: List<VocabItem>,
+  allParticles: List<ParticleItem>,
   progressMap: Map<String, CardProgressEntity>,
   onBackToHome: () -> Unit,
   onSelectTab: (LevelWorkspaceTab) -> Unit,
@@ -161,11 +166,12 @@ fun LevelWorkspaceScreen(
 
   val levelKanji = allKanji.filter { it.level == level }
   val levelVocab = allVocab.filter { it.level == level }
+  val levelParticles = allParticles.filter { it.level == level }
   val masteredCount =
-    (levelKanji.map { it.id } + levelVocab.map { it.id }).count {
+    (levelKanji.map { it.id } + levelVocab.map { it.id } + levelParticles.map { it.id }).count {
       progressMap[it]?.isMastered == true
     }
-  val totalCount = levelKanji.size + levelVocab.size
+  val totalCount = levelKanji.size + levelVocab.size + levelParticles.size
 
   BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
     val useRail = maxWidth >= 600.dp
@@ -332,6 +338,20 @@ fun LevelWorkspaceScreen(
                     onToggleMastered = onToggleMastered,
                     onSpeak = onSpeak,
                     showLevelHeader = false,
+                  )
+                }
+                LevelWorkspaceTab.PARTIKEL -> {
+                  ParticleListScreen(
+                    level = level,
+                    particles = levelParticles,
+                    searchQuery = workspaceState.searchQuery,
+                    progressMap = progressMap,
+                    accentColor = accentColor,
+                    softBg = softBg,
+                    darkText = darkText,
+                    onSearchChange = onSearchChange,
+                    onToggleMastered = onToggleMastered,
+                    onSpeak = onSpeak,
                   )
                 }
                 LevelWorkspaceTab.WRITE -> {

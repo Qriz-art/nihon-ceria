@@ -680,6 +680,7 @@ fun NihongoCeriaApp(
                     workspaceState = uiState.levelWorkspace,
                     allKanji = viewModel.allKanji,
                     allVocab = viewModel.allVocab,
+                    allParticles = viewModel.allParticles,
                     progressMap = uiState.progressMap,
                     onBackToHome = { navController.popBackStack() },
                     onSelectTab = viewModel::setLevelWorkspaceTab,
