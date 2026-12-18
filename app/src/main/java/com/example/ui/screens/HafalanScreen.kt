@@ -824,7 +824,7 @@ private fun HafalanRoundSummaryView(
   val avgStrength =
     state.roundUniqueIds
       .mapNotNull { state.weights[it] }
-      .let { if (it.isEmpty()) 0f else it.average() }
+      .let { if (it.isEmpty()) 0.0 else it.average() }
 
   Column(
     modifier = modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp),
