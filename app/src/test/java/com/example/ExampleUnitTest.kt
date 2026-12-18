@@ -19,7 +19,10 @@ import com.example.data.model.KanaGroup
 import com.example.ui.components.KanjiStrokeEngine
 import com.example.ui.components.KanjiStrokeMatcher
 import com.example.ui.components.StrokePoint
+import com.example.ui.nextHafalanWeight
+import com.example.ui.pickWeightedHafalanId
 import com.example.util.KanaRomajiConverter
+import java.util.Random
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -277,5 +280,28 @@ class ExampleUnitTest {
     val wrongResult = KanjiStrokeMatcher.evaluate(wrongStrokes, KanjiStrokeCurriculum.getStrokes("国"))
     assertFalse("Single tiny corner stroke for 国 should not pass", wrongResult.passed)
     assertTrue(wrongResult.scorePercent < 60)
+  }
+
+  @Test
+  fun hafalanWeight_decreasesOnCorrectRisesOnWrong_andStaysInBounds() {
+    assertEquals(65.0, nextHafalanWeight(100f, true).toDouble(), 0.001)
+    assertEquals(32.5, nextHafalanWeight(50f, true).toDouble(), 0.001)
+    assertEquals(5.0, nextHafalanWeight(5f, true).toDouble(), 0.001)
+    assertEquals(55.0, nextHafalanWeight(30f, false).toDouble(), 0.001)
+    assertEquals(100.0, nextHafalanWeight(90f, false).toDouble(), 0.001)
+    assertEquals(100.0, nextHafalanWeight(100f, false).toDouble(), 0.001)
+  }
+
+  @Test
+  fun weightedHafalanPick_prefersHigherWeightAndHandlesEmptyPool() {
+    val ids = listOf("a", "b")
+    val weights = mapOf("a" to 100f, "b" to 5f)
+    val rng = Random(42)
+    var aCount = 0
+    repeat(2000) {
+      if (pickWeightedHafalanId(ids, weights, rng) == "a") aCount++
+    }
+    assertTrue("Expected 'a' to dominate (got $aCount)", aCount > 1800)
+    assertTrue(pickWeightedHafalanId(emptyList(), weights, rng) == null)
   }
 }

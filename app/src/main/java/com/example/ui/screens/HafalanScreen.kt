@@ -29,7 +29,6 @@ import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Psychology
 import androidx.compose.material.icons.rounded.RadioButtonUnchecked
-import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -54,6 +53,7 @@ import com.example.data.model.JlptLevel
 import com.example.data.model.KanjiItem
 import com.example.data.model.ParticleItem
 import com.example.data.model.VocabItem
+import com.example.ui.HAFALAN_ROUND_SIZE
 import com.example.ui.HafalanCategory
 import com.example.ui.HafalanUiState
 import com.example.ui.components.LevelBadge
@@ -84,6 +84,7 @@ import com.example.ui.theme.SunnyGoldLight
 import com.example.ui.theme.TangerineDark
 import com.example.ui.theme.TangerineLight
 import com.example.ui.theme.TangerinePrimary
+import kotlin.math.roundToInt
 
 private data class LevelPalette(
   val bg: Color,
@@ -109,9 +110,10 @@ fun HafalanScreen(
   progressMap: Map<String, CardProgressEntity>,
   onSelectLevel: (JlptLevel?) -> Unit,
   onOpenChecklist: (HafalanCategory?) -> Unit,
-  onStartSession: (JlptLevel, HafalanCategory, Boolean) -> Unit,
+  onStartSession: (JlptLevel, HafalanCategory) -> Unit,
   onSelectOption: (Int) -> Unit,
   onNextQuestion: () -> Unit,
+  onContinueRound: () -> Unit,
   onExitSession: () -> Unit,
   onToggleMastered: (String, String, Boolean) -> Unit,
   onSpeak: (String) -> Unit,
@@ -122,20 +124,11 @@ fun HafalanScreen(
   when {
     state.isActive && state.isFinished && selectedLevel != null && state.selectedCategory != null -> {
       BackHandler { onExitSession() }
-      HafalanResultView(
+      HafalanRoundSummaryView(
         level = selectedLevel,
         category = state.selectedCategory,
         state = state,
-        allKanji = allKanji,
-        allVocab = allVocab,
-        allParticles = allParticles,
-        progressMap = progressMap,
-        onContinueRemaining = {
-          onStartSession(selectedLevel, state.selectedCategory, false)
-        },
-        onPracticeAgain = {
-          onStartSession(selectedLevel, state.selectedCategory, true)
-        },
+        onContinueRound = onContinueRound,
         onBackToCategories = onExitSession,
         modifier = modifier,
       )
@@ -162,7 +155,7 @@ fun HafalanScreen(
         allParticles = allParticles,
         progressMap = progressMap,
         onBack = { onOpenChecklist(null) },
-        onStartPractice = { onStartSession(selectedLevel, state.viewingListCategory, false) },
+        onStartPractice = { onStartSession(selectedLevel, state.viewingListCategory) },
         onToggleMastered = onToggleMastered,
         onSpeak = onSpeak,
         modifier = modifier,
@@ -177,7 +170,7 @@ fun HafalanScreen(
         allParticles = allParticles,
         progressMap = progressMap,
         onBackToLevels = { onSelectLevel(null) },
-        onStartCategory = { cat, reviewAll -> onStartSession(selectedLevel, cat, reviewAll) },
+        onStartCategory = { cat -> onStartSession(selectedLevel, cat) },
         onViewChecklist = { cat -> onOpenChecklist(cat) },
         modifier = modifier,
       )
@@ -397,7 +390,7 @@ private fun HafalanCategoryHubView(
   allParticles: List<ParticleItem>,
   progressMap: Map<String, CardProgressEntity>,
   onBackToLevels: () -> Unit,
-  onStartCategory: (HafalanCategory, Boolean) -> Unit,
+  onStartCategory: (HafalanCategory) -> Unit,
   onViewChecklist: (HafalanCategory) -> Unit,
   modifier: Modifier = Modifier,
 ) {
@@ -406,9 +399,12 @@ private fun HafalanCategoryHubView(
   val vocabList = allVocab.filter { it.level == level }
   val particleList = allParticles.filter { it.level == level }
 
-  val kanjiMastered = kanjiList.count { progressMap[it.id]?.isMastered == true }
-  val vocabMastered = vocabList.count { progressMap[it.id]?.isMastered == true }
-  val particleMastered = particleList.count { progressMap[it.id]?.isMastered == true }
+  val kanjiPracticed = kanjiList.count { progressMap[it.id] != null }
+  val vocabPracticed = vocabList.count { progressMap[it.id] != null }
+  val particlePracticed = particleList.count { progressMap[it.id] != null }
+  val kanjiStrength = averageHafalanStrength(kanjiList.map { it.id }, progressMap)
+  val vocabStrength = averageHafalanStrength(vocabList.map { it.id }, progressMap)
+  val particleStrength = averageHafalanStrength(particleList.map { it.id }, progressMap)
 
   LazyColumn(
     modifier = modifier.fillMaxSize(),
@@ -448,7 +444,7 @@ private fun HafalanCategoryHubView(
               )
             }
             Text(
-              text = "Jawab soal dengan benar untuk otomatis menandai materi sudah hafal",
+              text = "Latihan berulang: makin sering kamu benar, makin jarang soal itu muncul",
               style = MaterialTheme.typography.bodyMedium,
               color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -462,13 +458,13 @@ private fun HafalanCategoryHubView(
         HafalanCategoryChoiceCard(
           symbol = "漢",
           category = HafalanCategory.KANJI,
-          mastered = kanjiMastered,
+          strengthPercent = kanjiStrength,
+          practiced = kanjiPracticed,
           total = kanjiList.size,
           bgColor = MintLight,
           accentColor = MintPrimary,
           textColor = MintDark,
-          onStart = { onStartCategory(HafalanCategory.KANJI, false) },
-          onPracticeAll = { onStartCategory(HafalanCategory.KANJI, true) },
+          onStart = { onStartCategory(HafalanCategory.KANJI) },
           onViewList = { onViewChecklist(HafalanCategory.KANJI) },
           testTag = "hafalan_cat_kanji",
         )
@@ -480,13 +476,13 @@ private fun HafalanCategoryHubView(
         HafalanCategoryChoiceCard(
           symbol = "語",
           category = HafalanCategory.VOCAB,
-          mastered = vocabMastered,
+          strengthPercent = vocabStrength,
+          practiced = vocabPracticed,
           total = vocabList.size,
           bgColor = SkyLight,
           accentColor = SkyPrimary,
           textColor = SkyDark,
-          onStart = { onStartCategory(HafalanCategory.VOCAB, false) },
-          onPracticeAll = { onStartCategory(HafalanCategory.VOCAB, true) },
+          onStart = { onStartCategory(HafalanCategory.VOCAB) },
           onViewList = { onViewChecklist(HafalanCategory.VOCAB) },
           testTag = "hafalan_cat_vocab",
         )
@@ -498,13 +494,13 @@ private fun HafalanCategoryHubView(
         HafalanCategoryChoiceCard(
           symbol = "は",
           category = HafalanCategory.PARTIKEL,
-          mastered = particleMastered,
+          strengthPercent = particleStrength,
+          practiced = particlePracticed,
           total = particleList.size,
           bgColor = TangerineLight,
           accentColor = TangerinePrimary,
           textColor = TangerineDark,
-          onStart = { onStartCategory(HafalanCategory.PARTIKEL, false) },
-          onPracticeAll = { onStartCategory(HafalanCategory.PARTIKEL, true) },
+          onStart = { onStartCategory(HafalanCategory.PARTIKEL) },
           onViewList = { onViewChecklist(HafalanCategory.PARTIKEL) },
           testTag = "hafalan_cat_partikel",
         )
@@ -519,18 +515,17 @@ private fun HafalanCategoryHubView(
 private fun HafalanCategoryChoiceCard(
   symbol: String,
   category: HafalanCategory,
-  mastered: Int,
+  strengthPercent: Int,
+  practiced: Int,
   total: Int,
   bgColor: Color,
   accentColor: Color,
   textColor: Color,
   onStart: () -> Unit,
-  onPracticeAll: () -> Unit,
   onViewList: () -> Unit,
   testTag: String,
 ) {
-  val allDone = total > 0 && mastered >= total
-  val fraction = if (total > 0) (mastered.toFloat() / total).coerceIn(0f, 1f) else 0f
+  val fraction = (strengthPercent / 100f).coerceIn(0f, 1f)
 
   ToyCard(
     containerColor = bgColor,
@@ -560,26 +555,18 @@ private fun HafalanCategoryChoiceCard(
           )
         }
         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-          Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-          ) {
-            Text(
-              text = category.label,
-              style = MaterialTheme.typography.titleLarge,
-              color = textColor,
-            )
-            if (allDone) {
-              LevelBadge(text = "HAFAL SEMUA ✓", bgColor = MintPrimary, textColor = Color.White)
-            }
-          }
+          Text(
+            text = category.label,
+            style = MaterialTheme.typography.titleLarge,
+            color = textColor,
+          )
           Text(
             text = category.subtitle,
             style = MaterialTheme.typography.bodyMedium,
             color = textColor.copy(alpha = 0.85f),
           )
           Text(
-            text = "$mastered / $total sudah hafal",
+            text = "Kekuatan $strengthPercent% • $practiced/$total pernah dilatih",
             style = MaterialTheme.typography.labelLarge,
             color = accentColor,
           )
@@ -599,8 +586,8 @@ private fun HafalanCategoryChoiceCard(
         horizontalArrangement = Arrangement.spacedBy(10.dp),
       ) {
         ToyButton(
-          text = if (allDone) "Latih Ulang" else "Mulai Hafalan",
-          onClick = if (allDone) onPracticeAll else onStart,
+          text = "Mulai Latihan",
+          onClick = onStart,
           containerColor = accentColor,
           icon = Icons.Rounded.PlayArrow,
           modifier = Modifier.weight(1f),
@@ -630,6 +617,15 @@ private fun HafalanCategoryChoiceCard(
   }
 }
 
+private fun averageHafalanStrength(
+  ids: List<String>,
+  progressMap: Map<String, CardProgressEntity>,
+): Int {
+  val weights = ids.mapNotNull { progressMap[it]?.hafalanWeight }
+  if (weights.isEmpty()) return 0
+  return (weights.sum() / weights.size).roundToInt()
+}
+
 @Composable
 private fun ActiveHafalanQuestionView(
   level: JlptLevel,
@@ -641,7 +637,7 @@ private fun ActiveHafalanQuestionView(
   modifier: Modifier = Modifier,
 ) {
   val question = state.questions.getOrNull(state.currentIndex) ?: return
-  val progress = (state.currentIndex + 1).toFloat() / state.questions.size.coerceAtLeast(1)
+  val progress = state.roundAnswered.toFloat() / HAFALAN_ROUND_SIZE
   val hasAnswered = state.selectedOptionIndex != null
 
   Column(
@@ -664,12 +660,13 @@ private fun ActiveHafalanQuestionView(
           Icon(Icons.Rounded.Close, contentDescription = "Keluar sesi hafalan")
         }
         Text(
-          text = "${category.label} ${level.badgeText} • ${state.currentIndex + 1}/${state.questions.size}",
+          text =
+            "${category.label} ${level.badgeText} • Soal ${(state.roundAnswered + 1).coerceAtMost(HAFALAN_ROUND_SIZE)}/$HAFALAN_ROUND_SIZE",
           style = MaterialTheme.typography.titleMedium,
           color = MaterialTheme.colorScheme.onBackground,
         )
         LevelBadge(
-          text = "Hafal +${state.newlyMasteredCount}",
+          text = "✓ ${state.roundCorrect} • ✗ ${state.roundWrong}",
           bgColor = MintLight,
           textColor = MintDark,
         )
@@ -783,8 +780,8 @@ private fun ActiveHafalanQuestionView(
           ) {
             Text(
               text =
-                if (wasCorrect) "✓ Benar! Materi ini otomatis ditandai Sudah Hafal"
-                else "Belum tepat — yuk ingat lagi nanti ya!",
+                if (wasCorrect) "✓ Benar! Bobot turun - soal ini akan lebih jarang muncul"
+                else "Belum tepat - soal ini akan lebih sering diulang",
               style = MaterialTheme.typography.titleMedium,
               color = if (wasCorrect) MintDark else SunnyGoldDark,
             )
@@ -798,8 +795,8 @@ private fun ActiveHafalanQuestionView(
 
         ToyButton(
           text =
-            if (state.currentIndex + 1 >= state.questions.size) "Lihat Ringkasan Hafalan"
-            else "Lanjut Berikutnya",
+            if (state.roundAnswered >= HAFALAN_ROUND_SIZE) "Lihat Ringkasan Ronde"
+            else "Soal Berikutnya",
           onClick = onNextQuestion,
           containerColor = BerryPrimary,
           icon = Icons.AutoMirrored.Rounded.ArrowForward,
@@ -814,36 +811,20 @@ private fun ActiveHafalanQuestionView(
 }
 
 @Composable
-private fun HafalanResultView(
+private fun HafalanRoundSummaryView(
   level: JlptLevel,
   category: HafalanCategory,
   state: HafalanUiState,
-  allKanji: List<KanjiItem>,
-  allVocab: List<VocabItem>,
-  allParticles: List<ParticleItem>,
-  progressMap: Map<String, CardProgressEntity>,
-  onContinueRemaining: () -> Unit,
-  onPracticeAgain: () -> Unit,
+  onContinueRound: () -> Unit,
   onBackToCategories: () -> Unit,
   modifier: Modifier = Modifier,
 ) {
-  val totalInCategory =
-    when (category) {
-      HafalanCategory.KANJI -> allKanji.count { it.level == level }
-      HafalanCategory.VOCAB -> allVocab.count { it.level == level }
-      HafalanCategory.PARTIKEL -> allParticles.count { it.level == level }
-    }
-  val masteredInCategory =
-    when (category) {
-      HafalanCategory.KANJI ->
-        allKanji.count { it.level == level && progressMap[it.id]?.isMastered == true }
-      HafalanCategory.VOCAB ->
-        allVocab.count { it.level == level && progressMap[it.id]?.isMastered == true }
-      HafalanCategory.PARTIKEL ->
-        allParticles.count { it.level == level && progressMap[it.id]?.isMastered == true }
-    }
-  val remainingCount = (totalInCategory - masteredInCategory).coerceAtLeast(0)
-  val totalQ = state.questions.size.coerceAtLeast(1)
+  val answered = state.roundAnswered.coerceAtLeast(1)
+  val accuracy = state.roundCorrect * 100 / answered
+  val avgStrength =
+    state.roundUniqueIds
+      .mapNotNull { state.weights[it] }
+      .let { if (it.isEmpty()) 0f else it.average() }
 
   Column(
     modifier = modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp),
@@ -873,30 +854,31 @@ private fun HafalanResultView(
           textColor = Color.White,
         )
         Text(
-          text =
-            if (state.newlyMasteredCount > 0) "${state.newlyMasteredCount} Hafalan Baru Tersimpan!"
-            else "Sesi Latihan Selesai!",
+          text = "Ronde Selesai!",
           style = MaterialTheme.typography.headlineMedium,
           color = MintDark,
           textAlign = TextAlign.Center,
         )
         Text(
-          text = "Jawaban benar: ${state.correctCount} dari $totalQ soal",
+          text = "Benar: ${state.roundCorrect} • Salah: ${state.roundWrong}",
           style = MaterialTheme.typography.titleMedium,
           color = MaterialTheme.colorScheme.onSurface,
         )
         Text(
-          text = "Total hafal ${category.label} ${level.badgeText}: $masteredInCategory / $totalInCategory",
+          text = "Akurasi $accuracy% • ${state.roundUniqueIds.size} materi unik di ronde ini",
           style = MaterialTheme.typography.bodyLarge,
           color = MintDark,
           textAlign = TextAlign.Center,
         )
+        Text(
+          text = "Rata-rata kekuatan materi: ${avgStrength.roundToInt()}%",
+          style = MaterialTheme.typography.bodyLarge,
+          color = MaterialTheme.colorScheme.onSurfaceVariant,
+          textAlign = TextAlign.Center,
+        )
 
-        val frac =
-          if (totalInCategory > 0) (masteredInCategory.toFloat() / totalInCategory).coerceIn(0f, 1f)
-          else 0f
         LinearProgressIndicator(
-          progress = { frac },
+          progress = { (accuracy / 100f).coerceIn(0f, 1f) },
           modifier = Modifier.fillMaxWidth().height(10.dp).clip(RoundedCornerShape(50)),
           color = MintPrimary,
           trackColor = Color.White,
@@ -905,37 +887,21 @@ private fun HafalanResultView(
 
         Spacer(Modifier.height(4.dp))
 
-        if (remainingCount > 0) {
-          ToyButton(
-            text = "Hafal Sisa Materi ($remainingCount belum hafal)",
-            onClick = onContinueRemaining,
-            containerColor = MintPrimary,
-            icon = Icons.Rounded.PlayArrow,
-            modifier = Modifier.fillMaxWidth(),
-            testTag = "hafalan_continue_remaining",
-          )
-        }
-
-        Row(
+        ToyButton(
+          text = "Ronde Berikutnya",
+          onClick = onContinueRound,
+          containerColor = MintPrimary,
+          icon = Icons.Rounded.PlayArrow,
           modifier = Modifier.fillMaxWidth(),
-          horizontalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-          ToyButton(
-            text = "Latih Ulang",
-            onClick = onPracticeAgain,
-            containerColor = SkyPrimary,
-            icon = Icons.Rounded.Refresh,
-            modifier = Modifier.weight(1f),
-            testTag = "hafalan_practice_again",
-          )
-          ToyButton(
-            text = "Kategori",
-            onClick = onBackToCategories,
-            containerColor = BerryPrimary,
-            modifier = Modifier.weight(1f),
-            testTag = "hafalan_back_categories",
-          )
-        }
+          testTag = "hafalan_continue_round",
+        )
+        ToyButton(
+          text = "Selesai",
+          onClick = onBackToCategories,
+          containerColor = BerryPrimary,
+          modifier = Modifier.fillMaxWidth(),
+          testTag = "hafalan_back_categories",
+        )
       }
     }
   }

@@ -17,6 +17,9 @@ interface StudyDao {
   @Insert(onConflict = OnConflictStrategy.REPLACE)
   suspend fun upsertProgress(progress: CardProgressEntity)
 
+  @Query("UPDATE card_progress SET hafalanWeight = :weight WHERE cardId = :cardId")
+  suspend fun updateHafalanWeight(cardId: String, weight: Float)
+
   @Query("SELECT * FROM user_stats WHERE id = 1 LIMIT 1")
   fun getStats(): Flow<UserStatsEntity?>
 

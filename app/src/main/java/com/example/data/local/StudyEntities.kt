@@ -1,5 +1,6 @@
 package com.example.data.local
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.PrimaryKey
 
@@ -16,6 +17,7 @@ data class CardProgressEntity(
   val isMastered: Boolean,
   val reviewCount: Int,
   val lastReviewedAt: Long = System.currentTimeMillis(),
+  @ColumnInfo(defaultValue = "100") val hafalanWeight: Float = 100f,
 )
 
 @Entity(tableName = "user_stats")

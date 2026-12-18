@@ -268,8 +268,26 @@ class JapaneseLearningRepository(
         isMastered = mastered,
         reviewCount = (existing?.reviewCount ?: 0) + 1,
         lastReviewedAt = System.currentTimeMillis(),
+        hafalanWeight = existing?.hafalanWeight ?: 100f,
       )
     studyDao.upsertProgress(updated)
+  }
+
+  suspend fun updateHafalanWeight(cardId: String, category: String, weight: Float) {
+    val existing = studyDao.getProgressById(cardId)
+    if (existing == null) {
+      studyDao.upsertProgress(
+        CardProgressEntity(
+          cardId = cardId,
+          category = category,
+          isMastered = false,
+          reviewCount = 0,
+          hafalanWeight = weight,
+        )
+      )
+    } else {
+      studyDao.updateHafalanWeight(cardId, weight)
+    }
   }
 
   suspend fun markStoryCompleted(storyId: String) {
@@ -281,6 +299,7 @@ class JapaneseLearningRepository(
         isMastered = true,
         reviewCount = (existing?.reviewCount ?: 0) + 1,
         lastReviewedAt = System.currentTimeMillis(),
+        hafalanWeight = existing?.hafalanWeight ?: 100f,
       )
     )
   }

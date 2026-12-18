@@ -617,6 +617,7 @@ fun NihongoCeriaApp(
                     onStartSession = viewModel::startHafalanSession,
                     onSelectOption = viewModel::selectHafalanOption,
                     onNextQuestion = viewModel::nextHafalanQuestion,
+                    onContinueRound = viewModel::continueHafalanRound,
                     onExitSession = viewModel::exitHafalanSession,
                     onToggleMastered = viewModel::toggleMastery,
                     onSpeak = speak,

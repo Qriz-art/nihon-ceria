@@ -192,6 +192,32 @@ enum class HafalanCategory(val label: String, val subtitle: String) {
   PARTIKEL("Partikel", "Lengkapi kalimat dengan partikel tepat"),
 }
 
+const val HAFALAN_ROUND_SIZE = 25
+private const val HAFALAN_MIN_WEIGHT = 5f
+private const val HAFALAN_MAX_WEIGHT = 100f
+private const val HAFALAN_CORRECT_FACTOR = 0.65f
+private const val HAFALAN_WRONG_BONUS = 25f
+
+fun nextHafalanWeight(current: Float, correct: Boolean): Float =
+  (if (correct) current * HAFALAN_CORRECT_FACTOR else current + HAFALAN_WRONG_BONUS)
+    .coerceIn(HAFALAN_MIN_WEIGHT, HAFALAN_MAX_WEIGHT)
+
+fun pickWeightedHafalanId(
+  ids: List<String>,
+  weights: Map<String, Float>,
+  random: Random = Random(),
+): String? {
+  if (ids.isEmpty()) return null
+  val total = ids.sumOf { (weights[it] ?: HAFALAN_MAX_WEIGHT).toDouble() }
+  if (total <= 0.0) return ids[random.nextInt(ids.size)]
+  var remaining = random.nextDouble() * total
+  for (id in ids) {
+    remaining -= (weights[id] ?: HAFALAN_MAX_WEIGHT).toDouble()
+    if (remaining <= 0.0) return id
+  }
+  return ids.last()
+}
+
 data class HafalanQuestion(
   val itemId: String,
   val categoryLabel: String,
@@ -199,7 +225,6 @@ data class HafalanQuestion(
   val options: List<String>,
   val correctIndex: Int,
   val explanation: String,
-  val wasAlreadyMastered: Boolean,
 )
 
 data class HafalanUiState(
@@ -208,13 +233,18 @@ data class HafalanUiState(
   val viewingListCategory: HafalanCategory? = null,
   val isActive: Boolean = false,
   val isFinished: Boolean = false,
-  val isReviewAllMode: Boolean = false,
+  val poolIds: List<String> = emptyList(),
+  val weights: Map<String, Float> = emptyMap(),
   val questions: List<HafalanQuestion> = emptyList(),
   val currentIndex: Int = 0,
   val selectedOptionIndex: Int? = null,
-  val correctCount: Int = 0,
-  val newlyMasteredCount: Int = 0,
-  val newlyMasteredIds: Set<String> = emptySet(),
+  val roundAnswered: Int = 0,
+  val roundCorrect: Int = 0,
+  val roundWrong: Int = 0,
+  val roundUniqueIds: Set<String> = emptySet(),
+  val totalAnswered: Int = 0,
+  val totalCorrect: Int = 0,
+  val totalWrong: Int = 0,
 )
 
 data class KanjiWriteTestQuestion(
@@ -1316,25 +1346,11 @@ class NihongoViewModel(private val repository: JapaneseLearningRepository) : Vie
     _hafalanState.update { it.copy(viewingListCategory = category) }
   }
 
-  fun startHafalanSession(
-    level: JlptLevel,
-    category: HafalanCategory,
-    reviewAll: Boolean = false,
-  ) {
+  fun startHafalanSession(level: JlptLevel, category: HafalanCategory) {
+    val poolIds = hafalanPoolIds(level, category)
+    if (poolIds.isEmpty()) return
     val progress = uiState.value.progressMap
-    val batchSize = 10
-    val questions = buildHafalanQuestions(level, category, progress, batchSize, reviewAll)
-    if (questions.isEmpty()) return
-
-    val hasUnmastered =
-      when (category) {
-        HafalanCategory.KANJI ->
-          repository.getKanjiByLevel(level).any { progress[it.id]?.isMastered != true }
-        HafalanCategory.VOCAB ->
-          repository.getVocabByLevel(level).any { progress[it.id]?.isMastered != true }
-        HafalanCategory.PARTIKEL ->
-          repository.getParticlesByLevel(level).any { progress[it.id]?.isMastered != true }
-      }
+    val weights = poolIds.associateWith { progress[it]?.hafalanWeight ?: HAFALAN_MAX_WEIGHT }
 
     _hafalanState.value =
       HafalanUiState(
@@ -1343,14 +1359,10 @@ class NihongoViewModel(private val repository: JapaneseLearningRepository) : Vie
         viewingListCategory = null,
         isActive = true,
         isFinished = false,
-        isReviewAllMode = reviewAll || !hasUnmastered,
-        questions = questions,
-        currentIndex = 0,
-        selectedOptionIndex = null,
-        correctCount = 0,
-        newlyMasteredCount = 0,
-        newlyMasteredIds = emptySet(),
+        poolIds = poolIds,
+        weights = weights,
       )
+    drawNextHafalanQuestion(excludeId = null)
   }
 
   fun selectHafalanOption(optionIndex: Int) {
@@ -1358,39 +1370,50 @@ class NihongoViewModel(private val repository: JapaneseLearningRepository) : Vie
     if (!state.isActive || state.isFinished || state.selectedOptionIndex != null) return
     val currentQ = state.questions.getOrNull(state.currentIndex) ?: return
     val isCorrect = optionIndex == currentQ.correctIndex
+    val newWeight = nextHafalanWeight(state.weights[currentQ.itemId] ?: HAFALAN_MAX_WEIGHT, isCorrect)
 
-    if (isCorrect) {
-      viewModelScope.launch {
-        repository.markCardReviewed(
-          cardId = currentQ.itemId,
-          category = currentQ.categoryLabel,
-          mastered = true,
-        )
-      }
+    viewModelScope.launch {
+      repository.updateHafalanWeight(currentQ.itemId, currentQ.categoryLabel, newWeight)
     }
 
-    val isNewlyMastered =
-      isCorrect && !currentQ.wasAlreadyMastered && currentQ.itemId !in state.newlyMasteredIds
     _hafalanState.update {
       it.copy(
         selectedOptionIndex = optionIndex,
-        correctCount = it.correctCount + if (isCorrect) 1 else 0,
-        newlyMasteredCount = it.newlyMasteredCount + if (isNewlyMastered) 1 else 0,
-        newlyMasteredIds =
-          if (isNewlyMastered) it.newlyMasteredIds + currentQ.itemId else it.newlyMasteredIds,
+        weights = it.weights + (currentQ.itemId to newWeight),
+        roundAnswered = it.roundAnswered + 1,
+        roundCorrect = it.roundCorrect + if (isCorrect) 1 else 0,
+        roundWrong = it.roundWrong + if (isCorrect) 0 else 1,
+        roundUniqueIds = it.roundUniqueIds + currentQ.itemId,
+        totalAnswered = it.totalAnswered + 1,
+        totalCorrect = it.totalCorrect + if (isCorrect) 1 else 0,
+        totalWrong = it.totalWrong + if (isCorrect) 0 else 1,
       )
     }
   }
 
   fun nextHafalanQuestion() {
     val state = _hafalanState.value
-    if (!state.isActive || state.isFinished) return
-    val nextIdx = state.currentIndex + 1
-    if (nextIdx >= state.questions.size) {
+    if (!state.isActive || state.isFinished || state.selectedOptionIndex == null) return
+    if (state.roundAnswered >= HAFALAN_ROUND_SIZE) {
       _hafalanState.update { it.copy(isFinished = true) }
-    } else {
-      _hafalanState.update { it.copy(currentIndex = nextIdx, selectedOptionIndex = null) }
+      return
     }
+    drawNextHafalanQuestion(excludeId = state.questions.getOrNull(state.currentIndex)?.itemId)
+  }
+
+  fun continueHafalanRound() {
+    val state = _hafalanState.value
+    if (!state.isActive) return
+    _hafalanState.update {
+      it.copy(
+        isFinished = false,
+        roundAnswered = 0,
+        roundCorrect = 0,
+        roundWrong = 0,
+        roundUniqueIds = emptySet(),
+      )
+    }
+    drawNextHafalanQuestion(excludeId = state.questions.getOrNull(state.currentIndex)?.itemId)
   }
 
   fun exitHafalanSession() {
@@ -1398,116 +1421,115 @@ class NihongoViewModel(private val repository: JapaneseLearningRepository) : Vie
     _hafalanState.value = HafalanUiState(selectedLevel = curLevel)
   }
 
-  private fun buildHafalanQuestions(
+  private fun hafalanPoolIds(level: JlptLevel, category: HafalanCategory): List<String> =
+    when (category) {
+      HafalanCategory.KANJI -> repository.getKanjiByLevel(level).map { it.id }
+      HafalanCategory.VOCAB -> repository.getVocabByLevel(level).map { it.id }
+      HafalanCategory.PARTIKEL -> repository.getParticlesByLevel(level).map { it.id }
+    }
+
+  private fun drawNextHafalanQuestion(excludeId: String?) {
+    val state = _hafalanState.value
+    val level = state.selectedLevel ?: return
+    val category = state.selectedCategory ?: return
+    val candidates =
+      if (excludeId != null && state.poolIds.size > 1) {
+        state.poolIds.filter { it != excludeId }
+      } else {
+        state.poolIds
+      }
+    val pickedId = pickWeightedHafalanId(candidates, state.weights) ?: return
+    val question = buildHafalanQuestion(level, category, pickedId) ?: return
+    _hafalanState.update {
+      it.copy(
+        questions = it.questions + question,
+        currentIndex = it.questions.size,
+        selectedOptionIndex = null,
+      )
+    }
+  }
+
+  private fun buildHafalanQuestion(
     level: JlptLevel,
     category: HafalanCategory,
-    progressMap: Map<String, CardProgressEntity>,
-    batchSize: Int,
-    reviewAll: Boolean,
-  ): List<HafalanQuestion> {
+    itemId: String,
+  ): HafalanQuestion? {
     return when (category) {
       HafalanCategory.KANJI -> {
         val levelItems = repository.getKanjiByLevel(level)
-        val unmastered = levelItems.filter { progressMap[it.id]?.isMastered != true }
-        val chosen =
-          if (!reviewAll && unmastered.isNotEmpty()) {
-            unmastered.take(batchSize)
-          } else {
-            levelItems.shuffled().take(batchSize)
-          }
+        val item = levelItems.firstOrNull { it.id == itemId } ?: return null
         val pool = if (levelItems.size >= 4) levelItems else allKanji
-        chosen.map { item ->
-          val distractors =
-            pool
-              .filter { it.meaningId != item.meaningId }
-              .distinctBy { it.meaningId }
-              .shuffled()
-              .take(3)
-              .map { it.meaningId }
-          val options = (distractors + item.meaningId).shuffled()
-          HafalanQuestion(
-            itemId = item.id,
-            categoryLabel = "Kanji ${level.badgeText}",
-            prompt = item.kanji,
-            options = options,
-            correctIndex = options.indexOf(item.meaningId),
-            explanation =
-              "${item.kanji} artinya '${item.meaningId}'. On: ${item.onyomi} â€¢ Kun: ${item.kunyomi}. Contoh: ${item.exampleWord} (${item.exampleReading}).",
-            wasAlreadyMastered = progressMap[item.id]?.isMastered == true,
-          )
-        }
+        val distractors =
+          pool
+            .filter { it.meaningId != item.meaningId }
+            .distinctBy { it.meaningId }
+            .shuffled()
+            .take(3)
+            .map { it.meaningId }
+        val options = (distractors + item.meaningId).shuffled()
+        HafalanQuestion(
+          itemId = item.id,
+          categoryLabel = "Kanji ${level.badgeText}",
+          prompt = item.kanji,
+          options = options,
+          correctIndex = options.indexOf(item.meaningId),
+          explanation =
+            "${item.kanji} artinya '${item.meaningId}'. On: ${item.onyomi} • Kun: ${item.kunyomi}. Contoh: ${item.exampleWord} (${item.exampleReading}).",
+        )
       }
       HafalanCategory.VOCAB -> {
         val levelItems = repository.getVocabByLevel(level)
-        val unmastered = levelItems.filter { progressMap[it.id]?.isMastered != true }
-        val chosen =
-          if (!reviewAll && unmastered.isNotEmpty()) {
-            unmastered.take(batchSize)
-          } else {
-            levelItems.shuffled().take(batchSize)
-          }
+        val item = levelItems.firstOrNull { it.id == itemId } ?: return null
         val pool = if (levelItems.size >= 4) levelItems else allVocab
-        chosen.map { item ->
-          val distractors =
-            pool
-              .filter { it.meaningId != item.meaningId }
-              .distinctBy { it.meaningId }
-              .shuffled()
-              .take(3)
-              .map { it.meaningId }
-          val options = (distractors + item.meaningId).shuffled()
-          HafalanQuestion(
-            itemId = item.id,
-            categoryLabel = "Kosakata ${level.badgeText}",
-            prompt = item.word,
-            options = options,
-            correctIndex = options.indexOf(item.meaningId),
-            explanation =
-              "${item.word} (${item.romaji}) berarti '${item.meaningId}'." +
-                if (item.exampleSentence.isNotBlank()) {
-                  " Contoh: ${item.exampleSentence} (${item.exampleMeaningId})."
-                } else {
-                  ""
-                },
-            wasAlreadyMastered = progressMap[item.id]?.isMastered == true,
-          )
-        }
+        val distractors =
+          pool
+            .filter { it.meaningId != item.meaningId }
+            .distinctBy { it.meaningId }
+            .shuffled()
+            .take(3)
+            .map { it.meaningId }
+        val options = (distractors + item.meaningId).shuffled()
+        HafalanQuestion(
+          itemId = item.id,
+          categoryLabel = "Kosakata ${level.badgeText}",
+          prompt = item.word,
+          options = options,
+          correctIndex = options.indexOf(item.meaningId),
+          explanation =
+            "${item.word} (${item.romaji}) berarti '${item.meaningId}'." +
+              if (item.exampleSentence.isNotBlank()) {
+                " Contoh: ${item.exampleSentence} (${item.exampleMeaningId})."
+              } else {
+                ""
+              },
+        )
       }
       HafalanCategory.PARTIKEL -> {
         val levelItems = repository.getParticlesByLevel(level)
-        val unmastered = levelItems.filter { progressMap[it.id]?.isMastered != true }
-        val chosen =
-          if (!reviewAll && unmastered.isNotEmpty()) {
-            unmastered.take(batchSize)
-          } else {
-            levelItems.shuffled().take(batchSize)
-          }
+        val item = levelItems.firstOrNull { it.id == itemId } ?: return null
         val pool = if (levelItems.size >= 4) levelItems else allParticles
-        chosen.map { item ->
-          val distractors =
-            pool
-              .filter { it.particle != item.particle }
-              .distinctBy { it.particle }
-              .shuffled()
-              .take(3)
-              .map { it.particle }
-          val options = (distractors + item.particle).shuffled()
-          HafalanQuestion(
-            itemId = item.id,
-            categoryLabel = "Partikel ${level.badgeText}",
-            prompt = item.blankSentenceJp,
-            options = options,
-            correctIndex = options.indexOf(item.particle),
-            explanation =
-              "${item.particle} (${item.romaji}): ${item.meaningId}. ${item.usageNoteId} Kalimat: ${item.fullSentenceJp}" +
-                if (item.sentenceMeaningId.isNotBlank()) {
-                  " (${item.sentenceMeaningId})"
-                } else {
-                  ""
-                },
-            wasAlreadyMastered = progressMap[item.id]?.isMastered == true,
-          )
-        }
+        val distractors =
+          pool
+            .filter { it.particle != item.particle }
+            .distinctBy { it.particle }
+            .shuffled()
+            .take(3)
+            .map { it.particle }
+        val options = (distractors + item.particle).shuffled()
+        HafalanQuestion(
+          itemId = item.id,
+          categoryLabel = "Partikel ${level.badgeText}",
+          prompt = item.blankSentenceJp,
+          options = options,
+          correctIndex = options.indexOf(item.particle),
+          explanation =
+            "${item.particle} (${item.romaji}): ${item.meaningId}. ${item.usageNoteId} Kalimat: ${item.fullSentenceJp}" +
+              if (item.sentenceMeaningId.isNotBlank()) {
+                " (${item.sentenceMeaningId})"
+              } else {
+                ""
+              },
+        )
       }
     }
   }
