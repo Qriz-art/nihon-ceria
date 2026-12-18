@@ -229,7 +229,9 @@ object JapaneseExamQuestionBank {
         }
         .take(remaining)
 
-    return curated + dynamic
+    val filled = curated + dynamic
+    val shortage = (count - filled.size).coerceAtLeast(0)
+    return filled + takeReadingFallback(cleanVocab, shortage, sectionNumberJp, categoryLabelJp)
   }
 
   private fun takeKanjiContextBlanks(
@@ -241,30 +243,70 @@ object JapaneseExamQuestionBank {
       cleanVocab.filter {
         kanjiCharRegex.containsMatchIn(it.word) && it.exampleSentence.contains(it.word)
       }
-    return kanjiVocab
+    val fromExamples =
+      kanjiVocab
+        .shuffled()
+        .mapNotNull { item ->
+          val masked = item.exampleSentence.replaceFirst(item.word, "（　　）")
+          val distractors =
+            kanjiVocab
+              .asSequence()
+              .filter { it.word != item.word }
+              .map { it.word }
+              .distinct()
+              .shuffled()
+              .take(3)
+              .toList()
+          if (distractors.size < 3) return@mapNotNull null
+          val options = (distractors + item.word).shuffled()
+          ExamQuestion(
+            format = ExamQuestionFormat.CONTEXT_BLANK,
+            sectionNumberJp = sectionNumberJp,
+            categoryLabelJp = "漢字",
+            instructionJp = instructionFor(ExamQuestionFormat.CONTEXT_BLANK),
+            promptJp = masked,
+            options = options,
+            correctIndex = options.indexOf(item.word),
+            explanationJp = "正しくは「${item.exampleSentence}」です。（${item.word}：${item.reading}）",
+          )
+        }
+        .take(count)
+
+    if (fromExamples.size >= count) return fromExamples
+    val kanjiPool = cleanVocab.filter { kanjiCharRegex.containsMatchIn(it.word) }
+    return fromExamples +
+      takeReadingFallback(kanjiPool, count - fromExamples.size, sectionNumberJp, "漢字")
+  }
+
+  private fun takeReadingFallback(
+    pool: List<VocabItem>,
+    count: Int,
+    sectionNumberJp: String,
+    categoryLabelJp: String,
+  ): List<ExamQuestion> {
+    if (count <= 0) return emptyList()
+    val allReadings = pool.map { it.reading }.filter { it.isNotBlank() }.distinct()
+    return pool
+      .filter { it.word != it.reading && it.reading.isNotBlank() }
+      .distinctBy { it.word }
       .shuffled()
       .mapNotNull { item ->
-        val masked = item.exampleSentence.replaceFirst(item.word, "（　　）")
         val distractors =
-          kanjiVocab
-            .asSequence()
-            .filter { it.word != item.word }
-            .map { it.word }
-            .distinct()
+          allReadings
+            .filter { it != item.reading }
             .shuffled()
             .take(3)
-            .toList()
         if (distractors.size < 3) return@mapNotNull null
-        val options = (distractors + item.word).shuffled()
+        val options = (distractors + item.reading).shuffled()
         ExamQuestion(
-          format = ExamQuestionFormat.CONTEXT_BLANK,
+          format = ExamQuestionFormat.KANJI_READING,
           sectionNumberJp = sectionNumberJp,
-          categoryLabelJp = "漢字",
-          instructionJp = instructionFor(ExamQuestionFormat.CONTEXT_BLANK),
-          promptJp = masked,
+          categoryLabelJp = categoryLabelJp,
+          instructionJp = instructionFor(ExamQuestionFormat.KANJI_READING),
+          promptJp = "「[[${item.word}]]」の 読み方は 何ですか。",
           options = options,
-          correctIndex = options.indexOf(item.word),
-          explanationJp = "正しくは「${item.exampleSentence}」です。（${item.word}：${item.reading}）",
+          correctIndex = options.indexOf(item.reading),
+          explanationJp = "「${item.word}」は「${item.reading}」と読みます。",
         )
       }
       .take(count)

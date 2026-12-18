@@ -149,7 +149,6 @@ fun HafalanScreen(
         onSelectOption = onSelectOption,
         onNextQuestion = onNextQuestion,
         onExitSession = onExitSession,
-        onSpeak = onSpeak,
         modifier = modifier,
       )
     }
@@ -639,7 +638,6 @@ private fun ActiveHafalanQuestionView(
   onSelectOption: (Int) -> Unit,
   onNextQuestion: () -> Unit,
   onExitSession: () -> Unit,
-  onSpeak: (String) -> Unit,
   modifier: Modifier = Modifier,
 ) {
   val question = state.questions.getOrNull(state.currentIndex) ?: return
@@ -695,20 +693,6 @@ private fun ActiveHafalanQuestionView(
           horizontalAlignment = Alignment.CenterHorizontally,
           verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-          if (question.wasAlreadyMastered) {
-            LevelBadge(
-              text = "Sudah Pernah Hafal ✓",
-              bgColor = MintLight,
-              textColor = MintDark,
-            )
-          } else {
-            LevelBadge(
-              text = "Target Hafal Baru",
-              bgColor = SunnyGoldLight,
-              textColor = SunnyGoldDark,
-            )
-          }
-
           Text(
             text = question.prompt,
             fontSize =
@@ -722,20 +706,6 @@ private fun ActiveHafalanQuestionView(
             color = MaterialTheme.colorScheme.onSurface,
             textAlign = TextAlign.Center,
           )
-
-          Text(
-            text = question.subPrompt,
-            style = MaterialTheme.typography.titleMedium,
-            color = BerryPrimary,
-            textAlign = TextAlign.Center,
-          )
-
-          if (question.speakText.isNotBlank()) {
-            SpeakAudioButton(
-              onClick = { onSpeak(question.speakText) },
-              accentColor = BerryPrimary,
-            )
-          }
         }
       }
 

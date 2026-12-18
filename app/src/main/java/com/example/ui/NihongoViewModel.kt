@@ -117,13 +117,6 @@ enum class LevelWorkspaceTab(val label: String) {
   VOCAB("Kosakata"),
   WRITE("Tulis"),
   FLASHCARD("Flashcard"),
-  QUIZ("Kuis"),
-}
-
-enum class LevelQuizMode(val label: String, val subtitle: String) {
-  KANJI("Kuis Kanji", "Tebak arti Kanji di level ini"),
-  VOCAB("Kuis Kosakata", "Tebak arti Kosakata di level ini"),
-  MIXED("Kuis Campuran", "Gabungan Kanji & Kosakata level ini"),
 }
 
 data class LevelWorkspaceUiState(
@@ -140,8 +133,6 @@ data class LevelWorkspaceUiState(
   val isFlashcardFlipped: Boolean = false,
   val flashcardSessionCompleted: Boolean = false,
   val flashcardSessionMastered: Int = 0,
-  val activeQuizMode: LevelQuizMode = LevelQuizMode.MIXED,
-  val quiz: QuizUiState = QuizUiState(),
 )
 
 data class ExamUiState(
@@ -204,8 +195,6 @@ data class HafalanQuestion(
   val itemId: String,
   val categoryLabel: String,
   val prompt: String,
-  val subPrompt: String,
-  val speakText: String,
   val options: List<String>,
   val correctIndex: Int,
   val explanation: String,
@@ -678,7 +667,6 @@ class NihongoViewModel(private val repository: JapaneseLearningRepository) : Vie
         isFlashcardFlipped = false,
         flashcardSessionCompleted = false,
         flashcardSessionMastered = 0,
-        quiz = QuizUiState(isActive = false),
       )
   }
 
@@ -843,66 +831,6 @@ class NihongoViewModel(private val repository: JapaneseLearningRepository) : Vie
     )
   }
 
-  fun startLevelQuiz(mode: LevelQuizMode) {
-    val state = _levelWorkspaceState.value
-    val questions =
-      buildLevelScopedQuizQuestions(state.level, mode, state.selectedKanjiChapterIndex)
-    _levelWorkspaceState.update {
-      it.copy(
-        activeQuizMode = mode,
-        quiz =
-          QuizUiState(
-            isActive = true,
-            isFinished = false,
-            questions = questions,
-            currentIndex = 0,
-            selectedOptionIndex = null,
-            correctCount = 0,
-            currentStreak = 0,
-            bestStreakInRun = 0,
-          ),
-      )
-    }
-  }
-
-  fun selectLevelQuizOption(optionIndex: Int) {
-    val qState = _levelWorkspaceState.value.quiz
-    if (qState.selectedOptionIndex != null) return
-    val currentQ = qState.questions.getOrNull(qState.currentIndex) ?: return
-    val isCorrect = optionIndex == currentQ.correctIndex
-    val newStreak = if (isCorrect) qState.currentStreak + 1 else 0
-    _levelWorkspaceState.update { state ->
-      state.copy(
-        quiz =
-          qState.copy(
-            selectedOptionIndex = optionIndex,
-            correctCount = qState.correctCount + if (isCorrect) 1 else 0,
-            currentStreak = newStreak,
-            bestStreakInRun = maxOf(qState.bestStreakInRun, newStreak),
-          )
-      )
-    }
-  }
-
-  fun nextLevelQuizQuestion() {
-    val qState = _levelWorkspaceState.value.quiz
-    val nextIdx = qState.currentIndex + 1
-    if (nextIdx >= qState.questions.size) {
-      viewModelScope.launch {
-        repository.recordQuizCompletion(qState.correctCount, qState.questions.size)
-      }
-      _levelWorkspaceState.update { it.copy(quiz = qState.copy(isFinished = true)) }
-    } else {
-      _levelWorkspaceState.update {
-        it.copy(quiz = qState.copy(currentIndex = nextIdx, selectedOptionIndex = null))
-      }
-    }
-  }
-
-  fun exitLevelQuiz() {
-    _levelWorkspaceState.update { it.copy(quiz = QuizUiState(isActive = false)) }
-  }
-
   private fun JlptLevel.toLevelFilter(): LevelFilter =
     when (this) {
       JlptLevel.N5 -> LevelFilter.N5
@@ -911,65 +839,6 @@ class NihongoViewModel(private val repository: JapaneseLearningRepository) : Vie
       JlptLevel.N2 -> LevelFilter.N2
       JlptLevel.N1 -> LevelFilter.N1
     }
-
-  private fun buildLevelScopedQuizQuestions(
-    level: JlptLevel,
-    mode: LevelQuizMode,
-    chapterIndex: Int,
-  ): List<QuizQuestion> {
-    val levelKanji = repository.getKanjiByLevel(level)
-    val chapterKanji =
-      levelKanji.drop(chapterIndex * KANJI_CHAPTER_SIZE).take(KANJI_CHAPTER_SIZE).ifEmpty {
-        levelKanji
-      }
-    val levelVocab = repository.getVocabByLevel(level)
-
-    fun kanjiQuestions(count: Int): List<QuizQuestion> =
-      chapterKanji.shuffled().take(count).map { item ->
-        val distractorPool = if (chapterKanji.size >= 4) chapterKanji else levelKanji
-        val distractors =
-          distractorPool
-            .filter { it.meaningId != item.meaningId }
-            .shuffled()
-            .take(3)
-            .map { it.meaningId }
-        val options = (distractors + item.meaningId).shuffled()
-        QuizQuestion(
-          prompt = item.kanji,
-          subPrompt = "Kanji ${level.badgeText} Bab ${chapterIndex + 1} â€¢ Apa artinya?",
-          speakText = item.exampleWord,
-          options = options,
-          correctIndex = options.indexOf(item.meaningId),
-          explanation =
-            "${item.kanji} artinya '${item.meaningId}'. Contoh: ${item.exampleWord} (${item.exampleReading}).",
-        )
-      }
-
-    fun vocabQuestions(count: Int): List<QuizQuestion> =
-      levelVocab.shuffled().take(count).map { item ->
-        val distractors =
-          levelVocab
-            .filter { it.meaningId != item.meaningId }
-            .shuffled()
-            .take(3)
-            .map { it.meaningId }
-        val options = (distractors + item.meaningId).shuffled()
-        QuizQuestion(
-          prompt = item.word,
-          subPrompt = "${item.reading} (${level.badgeText}) â€¢ Apa artinya?",
-          speakText = item.word,
-          options = options,
-          correctIndex = options.indexOf(item.meaningId),
-          explanation = "${item.word} (${item.romaji}) berarti '${item.meaningId}'.",
-        )
-      }
-
-    return when (mode) {
-      LevelQuizMode.KANJI -> kanjiQuestions(10)
-      LevelQuizMode.VOCAB -> vocabQuestions(10)
-      LevelQuizMode.MIXED -> (kanjiQuestions(5) + vocabQuestions(5)).shuffled()
-    }
-  }
 
   // ==================== JAPANESE MOCK EXAM (FULL JAPANESE) ====================
 
@@ -1559,9 +1428,6 @@ class NihongoViewModel(private val repository: JapaneseLearningRepository) : Vie
             itemId = item.id,
             categoryLabel = "Kanji ${level.badgeText}",
             prompt = item.kanji,
-            subPrompt =
-              "Kanji ${level.badgeText} (${item.strokeCount} goresan) â€¢ Apa artinya?",
-            speakText = item.exampleWord,
             options = options,
             correctIndex = options.indexOf(item.meaningId),
             explanation =
@@ -1593,12 +1459,15 @@ class NihongoViewModel(private val repository: JapaneseLearningRepository) : Vie
             itemId = item.id,
             categoryLabel = "Kosakata ${level.badgeText}",
             prompt = item.word,
-            subPrompt = "${item.reading} (${item.romaji}) â€¢ Apa artinya?",
-            speakText = item.word,
             options = options,
             correctIndex = options.indexOf(item.meaningId),
             explanation =
-              "${item.word} (${item.romaji}) berarti '${item.meaningId}'. Contoh: ${item.exampleSentence} (${item.exampleMeaningId}).",
+              "${item.word} (${item.romaji}) berarti '${item.meaningId}'." +
+                if (item.exampleSentence.isNotBlank()) {
+                  " Contoh: ${item.exampleSentence} (${item.exampleMeaningId})."
+                } else {
+                  ""
+                },
             wasAlreadyMastered = progressMap[item.id]?.isMastered == true,
           )
         }
@@ -1626,12 +1495,15 @@ class NihongoViewModel(private val repository: JapaneseLearningRepository) : Vie
             itemId = item.id,
             categoryLabel = "Partikel ${level.badgeText}",
             prompt = item.blankSentenceJp,
-            subPrompt = "Arti: \"${item.sentenceMeaningId}\" â€¢ Pilih partikel tepat:",
-            speakText = item.fullSentenceJp,
             options = options,
             correctIndex = options.indexOf(item.particle),
             explanation =
-              "${item.particle} (${item.romaji}): ${item.meaningId}. ${item.usageNoteId} Kalimat: ${item.fullSentenceJp}",
+              "${item.particle} (${item.romaji}): ${item.meaningId}. ${item.usageNoteId} Kalimat: ${item.fullSentenceJp}" +
+                if (item.sentenceMeaningId.isNotBlank()) {
+                  " (${item.sentenceMeaningId})"
+                } else {
+                  ""
+                },
             wasAlreadyMastered = progressMap[item.id]?.isMastered == true,
           )
         }

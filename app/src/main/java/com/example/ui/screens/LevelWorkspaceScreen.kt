@@ -31,7 +31,6 @@ import androidx.compose.material.icons.automirrored.rounded.ArrowForward
 import androidx.compose.material.icons.outlined.Draw
 import androidx.compose.material.icons.outlined.GridView
 import androidx.compose.material.icons.outlined.MenuBook
-import androidx.compose.material.icons.outlined.Quiz
 import androidx.compose.material.icons.outlined.Style
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Close
@@ -40,7 +39,6 @@ import androidx.compose.material.icons.rounded.GridView
 import androidx.compose.material.icons.rounded.LocalFireDepartment
 import androidx.compose.material.icons.rounded.MenuBook
 import androidx.compose.material.icons.rounded.PlayArrow
-import androidx.compose.material.icons.rounded.Quiz
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Shuffle
 import androidx.compose.material.icons.rounded.Style
@@ -83,10 +81,8 @@ import com.example.data.model.KanjiItem
 import com.example.data.model.LevelFilter
 import com.example.data.model.VocabItem
 import com.example.ui.JlptTab
-import com.example.ui.LevelQuizMode
 import com.example.ui.LevelWorkspaceTab
 import com.example.ui.LevelWorkspaceUiState
-import com.example.ui.QuizUiState
 import com.example.ui.components.KanjiChapterSelectorRow
 import com.example.ui.components.PlayfulBackground
 import com.example.ui.components.SpeakAudioButton
@@ -128,7 +124,6 @@ private val levelNavDests =
     LevelNavDest(LevelWorkspaceTab.VOCAB, Icons.Rounded.MenuBook, Icons.Outlined.MenuBook),
     LevelNavDest(LevelWorkspaceTab.WRITE, Icons.Rounded.Draw, Icons.Outlined.Draw),
     LevelNavDest(LevelWorkspaceTab.FLASHCARD, Icons.Rounded.Style, Icons.Outlined.Style),
-    LevelNavDest(LevelWorkspaceTab.QUIZ, Icons.Rounded.Quiz, Icons.Outlined.Quiz),
   )
 
 @Composable
@@ -150,10 +145,6 @@ fun LevelWorkspaceScreen(
   onFlipFlashcard: () -> Unit,
   onAnswerFlashcard: (Boolean) -> Unit,
   onRestartFlashcard: (Boolean) -> Unit,
-  onStartQuiz: (LevelQuizMode) -> Unit,
-  onSelectQuizOption: (Int) -> Unit,
-  onNextQuizQuestion: () -> Unit,
-  onExitQuiz: () -> Unit,
   onSpeak: (String) -> Unit,
 ) {
   BackHandler { onBackToHome() }
@@ -397,23 +388,6 @@ fun LevelWorkspaceScreen(
                     onSpeak = onSpeak,
                   )
                 }
-                LevelWorkspaceTab.QUIZ -> {
-                  LevelScopedQuizView(
-                    level = level,
-                    quizState = workspaceState.quiz,
-                    totalKanjiCount = levelKanji.size,
-                    selectedChapterIndex = workspaceState.selectedKanjiChapterIndex,
-                    accentColor = accentColor,
-                    softBg = softBg,
-                    darkText = darkText,
-                    onSelectChapter = onSelectKanjiChapter,
-                    onStartQuiz = onStartQuiz,
-                    onSelectOption = onSelectQuizOption,
-                    onNextQuestion = onNextQuizQuestion,
-                    onExitQuiz = onExitQuiz,
-                    onSpeak = onSpeak,
-                  )
-                }
               }
             }
           }
@@ -526,305 +500,5 @@ private fun LevelScopedFlashcardView(
       showHeaderFilters = false,
       modifier = Modifier.weight(1f),
     )
-  }
-}
-
-@Composable
-private fun LevelScopedQuizView(
-  level: JlptLevel,
-  quizState: QuizUiState,
-  totalKanjiCount: Int,
-  selectedChapterIndex: Int,
-  accentColor: Color,
-  softBg: Color,
-  darkText: Color,
-  onSelectChapter: (Int) -> Unit,
-  onStartQuiz: (LevelQuizMode) -> Unit,
-  onSelectOption: (Int) -> Unit,
-  onNextQuestion: () -> Unit,
-  onExitQuiz: () -> Unit,
-  onSpeak: (String) -> Unit,
-) {
-  when {
-    !quizState.isActive -> {
-      LazyColumn(
-        modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-      ) {
-        item {
-          Column(
-            modifier = Modifier.widthIn(max = 640.dp).fillMaxWidth(),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-          ) {
-            Text(
-              text = "Kuis Khusus ${level.label}",
-              style = MaterialTheme.typography.headlineMedium,
-              color = MaterialTheme.colorScheme.onBackground,
-            )
-            Text(
-              text = "Uji kemampuan Kanji Bab ${selectedChapterIndex + 1} dan Kosakata ${level.badgeText} kamu!",
-              style = MaterialTheme.typography.bodyMedium,
-              color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            KanjiChapterSelectorRow(
-              totalKanjiCount = totalKanjiCount,
-              selectedChapterIndex = selectedChapterIndex,
-              accentColor = accentColor,
-              softBg = softBg,
-              darkText = darkText,
-              onSelectChapter = onSelectChapter,
-            )
-          }
-        }
-
-        items(LevelQuizMode.entries) { mode ->
-          Box(modifier = Modifier.widthIn(max = 640.dp).fillMaxWidth()) {
-            ToyCard(
-              containerColor = softBg,
-              lipColor = accentColor,
-              cornerRadius = 22.dp,
-              onClick = { onStartQuiz(mode) },
-              testTag = "level_quiz_mode_${mode.name.lowercase()}",
-            ) {
-              Row(
-                modifier = Modifier.fillMaxWidth().padding(18.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween,
-              ) {
-                Column(modifier = Modifier.weight(1f)) {
-                  Text(
-                    text = "${mode.label} ${level.badgeText}",
-                    style = MaterialTheme.typography.titleLarge,
-                    color = darkText,
-                  )
-                  Text(
-                    text = mode.subtitle,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = darkText.copy(alpha = 0.85f),
-                  )
-                }
-                Box(
-                  modifier = Modifier.size(46.dp).clip(RoundedCornerShape(14.dp)).background(accentColor),
-                  contentAlignment = Alignment.Center,
-                ) {
-                  Icon(
-                    imageVector = Icons.Rounded.PlayArrow,
-                    contentDescription = "Mulai ${mode.label}",
-                    tint = Color.White,
-                  )
-                }
-              }
-            }
-          }
-        }
-      }
-    }
-    quizState.isFinished -> {
-      val total = quizState.questions.size.coerceAtLeast(1)
-      val percent = (quizState.correctCount * 100) / total
-      Column(
-        modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center,
-      ) {
-        ToyCard(
-          modifier = Modifier.widthIn(max = 520.dp).fillMaxWidth(),
-          containerColor = SunnyGoldLight,
-          lipColor = SunnyGold,
-          cornerRadius = 28.dp,
-        ) {
-          Column(
-            modifier = Modifier.fillMaxWidth().padding(24.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-          ) {
-            Image(
-              painter = painterResource(id = R.drawable.img_trophy_star),
-              contentDescription = "Piala Kuis ${level.badgeText}",
-              modifier = Modifier.height(160.dp).clip(RoundedCornerShape(22.dp)),
-              contentScale = ContentScale.Crop,
-            )
-            Text(
-              text = "Juara ${level.badgeText}! 🎉",
-              style = MaterialTheme.typography.headlineLarge,
-              color = SunnyGoldDark,
-            )
-            Text(
-              text = "Benar ${quizState.correctCount} dari $total soal ($percent%)",
-              style = MaterialTheme.typography.titleLarge,
-              color = MaterialTheme.colorScheme.onSurface,
-            )
-            Row(
-              modifier = Modifier.fillMaxWidth(),
-              horizontalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-              ToyButton(
-                text = "Selesai",
-                onClick = onExitQuiz,
-                containerColor = accentColor,
-                icon = Icons.Rounded.CheckCircle,
-                modifier = Modifier.weight(1f),
-              )
-            }
-          }
-        }
-      }
-    }
-    else -> {
-      val question = quizState.questions.getOrNull(quizState.currentIndex) ?: return
-      val progress = (quizState.currentIndex + 1).toFloat() / quizState.questions.size
-      val hasAnswered = quizState.selectedOptionIndex != null
-
-      Column(
-        modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
-        horizontalAlignment = Alignment.CenterHorizontally,
-      ) {
-        Column(
-          modifier = Modifier.widthIn(max = 640.dp).fillMaxWidth().padding(16.dp),
-          verticalArrangement = Arrangement.spacedBy(14.dp),
-        ) {
-          Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween,
-          ) {
-            IconButton(onClick = onExitQuiz) {
-              Icon(Icons.Rounded.Close, contentDescription = "Keluar kuis")
-            }
-            Text(
-              text = "Kuis ${level.badgeText} • ${quizState.currentIndex + 1}/${quizState.questions.size}",
-              style = MaterialTheme.typography.titleMedium,
-            )
-            Surface(shape = RoundedCornerShape(50), color = TangerineLight) {
-              Row(
-                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
-              ) {
-                Icon(
-                  Icons.Rounded.LocalFireDepartment,
-                  contentDescription = null,
-                  tint = TangerinePrimary,
-                  modifier = Modifier.size(18.dp),
-                )
-                Text(
-                  text = "${quizState.currentStreak}",
-                  style = MaterialTheme.typography.labelLarge,
-                  color = TangerineDark,
-                )
-              }
-            }
-          }
-
-          LinearProgressIndicator(
-            progress = { progress },
-            modifier = Modifier.fillMaxWidth().height(10.dp).clip(RoundedCornerShape(50)),
-            color = accentColor,
-            trackColor = softBg,
-            strokeCap = StrokeCap.Round,
-          )
-
-          ToyCard(
-            containerColor = MaterialTheme.colorScheme.surface,
-            lipColor = softBg,
-            cornerRadius = 28.dp,
-          ) {
-            Column(
-              modifier = Modifier.fillMaxWidth().padding(22.dp),
-              horizontalAlignment = Alignment.CenterHorizontally,
-              verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-              if (!question.subPrompt.isNullOrBlank()) {
-                Text(
-                  text = question.subPrompt,
-                  style = MaterialTheme.typography.titleMedium,
-                  color = accentColor,
-                  textAlign = TextAlign.Center,
-                )
-              }
-              Text(
-                text = question.prompt,
-                fontSize = if (question.prompt.length <= 2) 64.sp else 36.sp,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onSurface,
-                textAlign = TextAlign.Center,
-              )
-              if (!question.speakText.isNullOrBlank()) {
-                SpeakAudioButton(
-                  onClick = { onSpeak(question.speakText) },
-                  accentColor = accentColor,
-                )
-              }
-            }
-          }
-
-          question.options.forEachIndexed { index, optionText ->
-            val isSelected = quizState.selectedOptionIndex == index
-            val isCorrect = index == question.correctIndex
-            val (bg, lip, fg) =
-              when {
-                !hasAnswered -> Triple(MaterialTheme.colorScheme.surface, softBg, MaterialTheme.colorScheme.onSurface)
-                isCorrect -> Triple(MintLight, MintPrimary, MintDark)
-                isSelected -> Triple(CoralLight, CoralPrimary, CoralPrimary)
-                else -> Triple(MaterialTheme.colorScheme.surface.copy(alpha = 0.7f), MaterialTheme.colorScheme.outline, MaterialTheme.colorScheme.onSurfaceVariant)
-              }
-            ToyCard(
-              containerColor = bg,
-              lipColor = lip,
-              cornerRadius = 20.dp,
-              onClick = if (!hasAnswered) ({ onSelectOption(index) }) else null,
-              testTag = "level_quiz_option_$index",
-            ) {
-              Row(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-              ) {
-                Text(
-                  text = listOf("A", "B", "C", "D").getOrElse(index) { "${index + 1}" },
-                  style = MaterialTheme.typography.titleMedium,
-                  color = fg,
-                )
-                Text(
-                  text = optionText,
-                  style = MaterialTheme.typography.titleLarge,
-                  color = fg,
-                  modifier = Modifier.weight(1f),
-                )
-              }
-            }
-          }
-
-          if (hasAnswered) {
-            val wasCorrect = quizState.selectedOptionIndex == question.correctIndex
-            Surface(
-              shape = RoundedCornerShape(20.dp),
-              color = if (wasCorrect) MintLight else SunnyGoldLight,
-              border = BorderStroke(1.5.dp, if (wasCorrect) MintPrimary else SunnyGold),
-            ) {
-              Column(modifier = Modifier.fillMaxWidth().padding(14.dp)) {
-                Text(
-                  text = if (wasCorrect) "🎉 Sugoi! Benar!" else "💪 Yuk ingat bersama:",
-                  style = MaterialTheme.typography.titleMedium,
-                  color = if (wasCorrect) MintDark else SunnyGoldDark,
-                )
-                Text(text = question.explanation, style = MaterialTheme.typography.bodyMedium)
-              }
-            }
-            ToyButton(
-              text =
-                if (quizState.currentIndex + 1 == quizState.questions.size) "Lihat Hasil"
-                else "Soal Berikutnya",
-              onClick = onNextQuestion,
-              containerColor = accentColor,
-              icon = Icons.AutoMirrored.Rounded.ArrowForward,
-              modifier = Modifier.fillMaxWidth(),
-            )
-          }
-        }
-      }
-    }
   }
 }

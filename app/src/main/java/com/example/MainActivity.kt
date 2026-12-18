@@ -700,10 +700,6 @@ fun NihongoCeriaApp(
                     onFlipFlashcard = viewModel::flipLevelFlashcard,
                     onAnswerFlashcard = viewModel::answerLevelFlashcard,
                     onRestartFlashcard = viewModel::restartLevelFlashcard,
-                    onStartQuiz = viewModel::startLevelQuiz,
-                    onSelectQuizOption = viewModel::selectLevelQuizOption,
-                    onNextQuizQuestion = viewModel::nextLevelQuizQuestion,
-                    onExitQuiz = viewModel::exitLevelQuiz,
                     onSpeak = speak,
                   )
                 }

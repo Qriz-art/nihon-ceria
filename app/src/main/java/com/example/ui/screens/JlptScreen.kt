@@ -695,22 +695,24 @@ private fun VocabItemCard(
         SpeakAudioButton(onClick = onSpeak, accentColor = accentColor)
       }
 
-      Surface(
-        shape = RoundedCornerShape(14.dp),
-        color = softBg.copy(alpha = 0.55f),
-      ) {
-        Column(modifier = Modifier.fillMaxWidth().padding(10.dp)) {
-          Text(
-            text = vocab.exampleSentence,
-            style = MaterialTheme.typography.bodyMedium,
-            fontWeight = FontWeight.Bold,
-            color = MaterialTheme.colorScheme.onSurface,
-          )
-          Text(
-            text = vocab.exampleMeaningId,
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-          )
+      if (vocab.exampleSentence.isNotBlank() || vocab.exampleMeaningId.isNotBlank()) {
+        Surface(
+          shape = RoundedCornerShape(14.dp),
+          color = softBg.copy(alpha = 0.55f),
+        ) {
+          Column(modifier = Modifier.fillMaxWidth().padding(10.dp)) {
+            Text(
+              text = vocab.exampleSentence,
+              style = MaterialTheme.typography.bodyMedium,
+              fontWeight = FontWeight.Bold,
+              color = MaterialTheme.colorScheme.onSurface,
+            )
+            Text(
+              text = vocab.exampleMeaningId,
+              style = MaterialTheme.typography.bodyMedium,
+              color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+          }
         }
       }
     }
