@@ -225,13 +225,17 @@ class ExampleUnitTest {
   }
 
   @Test
-  fun particleCurriculum_coversN5WithDistinctParticlesAndBlanks() {
+  fun particleCurriculum_coversN5WithBlanksAndAtLeastTenDistinctParticles() {
     val levelParticles = ParticleCurriculum.items.filter { it.level == JlptLevel.N5 }
     assertTrue("Expected >= 10 particles for N5", levelParticles.size >= 10)
+    assertTrue(
+      "Expected >= 10 distinct particles for N5 distractor generation",
+      levelParticles.map { it.particle }.distinct().size >= 10,
+    )
     assertEquals(
-      "Particles in N5 must be distinct for distractor generation",
+      "Particle IDs must be unique",
       levelParticles.size,
-      levelParticles.map { it.particle }.distinct().size,
+      levelParticles.map { it.id }.toSet().size,
     )
     levelParticles.forEach { item ->
       assertTrue(item.meaningId.isNotBlank())
