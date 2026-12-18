@@ -4,7 +4,7 @@ object NavRoutes {
   // 4 Primary Navbar Tabs
   const val HOME = "home"
   const val HAFALAN = "hafalan"
-  const val DAILY_QUIZ = "daily_quiz"
+  const val DAILY_EXAM = "daily_exam"
   const val SETTINGS = "settings"
 
   // Learning Sub-Screens & Dedicated Level Workspaces launched from Home

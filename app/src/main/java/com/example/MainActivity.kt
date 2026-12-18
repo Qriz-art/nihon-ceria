@@ -91,7 +91,7 @@ import com.example.ui.components.PlayfulBackground
 import com.example.ui.components.ToyCard
 import com.example.ui.screens.AuthScreen
 import com.example.ui.screens.ChoukaiScreen
-import com.example.ui.screens.DailyQuizScreen
+import com.example.ui.screens.DailyExamScreen
 import com.example.ui.screens.FlashcardScreen
 import com.example.ui.screens.HafalanScreen
 import com.example.ui.screens.HomeScreen
@@ -140,11 +140,11 @@ private val primaryNavDestinations =
       testTag = "nav_hafalan",
     ),
     BottomNavDest(
-      route = NavRoutes.DAILY_QUIZ,
-      labelRes = R.string.nav_daily_quiz,
+      route = NavRoutes.DAILY_EXAM,
+      labelRes = R.string.nav_daily_exam,
       selectedIcon = Icons.Rounded.LocalFireDepartment,
       unselectedIcon = Icons.Outlined.LocalFireDepartment,
-      testTag = "nav_daily_quiz",
+      testTag = "nav_daily_exam",
     ),
     BottomNavDest(
       route = NavRoutes.SETTINGS,
@@ -624,15 +624,92 @@ fun NihongoCeriaApp(
                   )
                 }
 
-                composable(NavRoutes.DAILY_QUIZ) {
-                  DailyQuizScreen(
-                    state = uiState.dailyQuiz,
-                    stats = uiState.stats,
-                    onSelectLevel = viewModel::setDailyQuizLevel,
-                    onStartDailyQuiz = { viewModel.startDailyQuiz() },
-                    onSelectOption = viewModel::selectDailyQuizOption,
-                    onNextQuestion = viewModel::nextDailyQuizQuestion,
-                    onExitDailyQuiz = viewModel::exitDailyQuiz,
+                composable(NavRoutes.DAILY_EXAM) {
+                  DailyExamScreen(
+                    state = uiState.dailyExam,
+                    nickname = nickname,
+                    isPremium = isPremium,
+                    streakDays = uiState.stats.dailyStreak,
+                    lastScore = uiState.stats.lastDailyQuizScore,
+                    isDoneToday = uiState.stats.lastDailyQuizDate == uiState.dailyExam.todayDate,
+                    onSelectLevel = viewModel::setDailyExamLevel,
+                    onStartExam = { viewModel.startDailyExam() },
+                    onSelectOption = viewModel::selectDailyExamOption,
+                    onGoToQuestion = viewModel::goToDailyExamQuestion,
+                    onStepQuestion = viewModel::stepDailyExamQuestion,
+                    onFinishSession = viewModel::finishDailyExamSession,
+                    onSkipBreak = viewModel::skipDailyExamBreak,
+                    onExitExam = viewModel::exitDailyExam,
+                    onPlayListeningFull = { q ->
+                      val segments = buildList {
+                        if (q.situationJp.isNotBlank()) {
+                          add(
+                            TtsSegment(
+                              tag = "intro",
+                              text = q.situationJp,
+                              pitch = 1.0f,
+                              pauseAfterMs = 550L,
+                            )
+                          )
+                        }
+                        q.turns.forEachIndexed { idx, turn ->
+                          add(
+                            TtsSegment(
+                              tag = "turn_$idx",
+                              text = turn.textJp,
+                              pitch = turn.speaker.pitch,
+                              pauseAfterMs = 380L,
+                            )
+                          )
+                        }
+                        add(
+                          TtsSegment(
+                            tag = "question",
+                            text = "質問です。${q.promptJp}",
+                            pitch = 1.0f,
+                            pauseAfterMs = 550L,
+                          )
+                        )
+                        q.options.forEachIndexed { optIdx, optText ->
+                          add(
+                            TtsSegment(
+                              tag = "option_$optIdx",
+                              text = "${optIdx + 1}番。$optText",
+                              pitch = 1.0f,
+                              pauseAfterMs = 450L,
+                            )
+                          )
+                        }
+                      }
+                      playSegments(segments)
+                    },
+                    onPlayListeningQuestion = { q ->
+                      playSegments(
+                        listOf(
+                          TtsSegment(
+                            tag = "question",
+                            text = "質問です。${q.promptJp}",
+                            pitch = 1.0f,
+                            pauseAfterMs = 200L,
+                          )
+                        )
+                      )
+                    },
+                    onPlayListeningOption = { q, optIdx ->
+                      val optText = q.options.getOrNull(optIdx)
+                      if (!optText.isNullOrBlank()) {
+                        playSegments(
+                          listOf(
+                            TtsSegment(
+                              tag = "option_$optIdx",
+                              text = "${optIdx + 1}番。$optText",
+                              pitch = 1.0f,
+                              pauseAfterMs = 150L,
+                            )
+                          )
+                        )
+                      }
+                    },
                   )
                 }
 

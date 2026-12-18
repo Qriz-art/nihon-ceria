@@ -17,6 +17,7 @@ import com.example.data.local.AppThemeMode
 import com.example.data.local.CardProgressEntity
 import com.example.data.local.StudyDao
 import com.example.data.local.UserStatsEntity
+import com.example.data.model.DailyExamItem
 import com.example.data.model.FlashcardDeckType
 import com.example.data.model.FlashcardItem
 import com.example.data.model.JlptLevel
@@ -147,6 +148,9 @@ class JapaneseLearningRepository(
 
   fun getParticlesByLevel(level: JlptLevel): List<ParticleItem> =
     allParticles.filter { it.level == level }
+
+  fun getDailyExamByLevel(level: JlptLevel): List<DailyExamItem> =
+    premiumContent?.dailyExam?.filter { it.level == level } ?: emptyList()
 
   fun getFlashcards(
     deckType: FlashcardDeckType,
@@ -316,7 +320,7 @@ class JapaneseLearningRepository(
     )
   }
 
-  suspend fun recordDailyQuizCompletion(
+  suspend fun recordDailyExamCompletion(
     correctCount: Int,
     totalCount: Int,
     todayDate: String,

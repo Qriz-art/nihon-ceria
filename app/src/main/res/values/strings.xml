@@ -2,7 +2,7 @@
     <string name="app_name">Nihongo Ceria</string>
     <string name="nav_home">Beranda</string>
     <string name="nav_hafalan">Hafalan</string>
-    <string name="nav_daily_quiz">Kuis Harian</string>
+    <string name="nav_daily_exam">Ujian Harian</string>
     <string name="nav_settings">Pengaturan</string>
     <string name="nav_kana">Kana</string>
     <string name="nav_jlpt">N5-N3</string>

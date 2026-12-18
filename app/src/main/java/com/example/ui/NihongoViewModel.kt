@@ -12,6 +12,8 @@ import com.example.data.curriculum.JapaneseExamQuestionBank
 import com.example.data.local.AppThemeMode
 import com.example.data.local.CardProgressEntity
 import com.example.data.local.UserStatsEntity
+import com.example.data.model.DailyExamItem
+import com.example.data.model.DailyExamSection
 import com.example.data.model.FlashcardDeckType
 import com.example.data.model.FlashcardItem
 import com.example.data.model.JlptLevel
@@ -99,18 +101,111 @@ data class StoryUiState(
   val showFurigana: Boolean = true,
 )
 
-data class DailyQuizUiState(
-  val selectedLevel: JlptLevel = JlptLevel.N5,
-  val isActive: Boolean = false,
-  val isFinished: Boolean = false,
-  val isPracticeReplay: Boolean = false,
-  val questions: List<QuizQuestion> = emptyList(),
-  val currentIndex: Int = 0,
-  val selectedOptionIndex: Int? = null,
-  val correctCount: Int = 0,
-  val currentStreak: Int = 0,
-  val todayDate: String = "",
+enum class DailyExamPhase { LOBBY, EXAM, BREAK, CERTIFICATE }
+
+data class DailyExamSessionSpec(
+  val title: String,
+  val sections: List<DailyExamSection>,
+  val durationMinutes: Int,
+  val questionCount: Int,
 )
+
+fun dailyExamSessionsFor(level: JlptLevel): List<DailyExamSessionSpec> =
+  when (level) {
+    JlptLevel.N5 ->
+      listOf(
+        DailyExamSessionSpec("Kosakata", listOf(DailyExamSection.VOCAB), 20, 24),
+        DailyExamSessionSpec(
+          "Tata Bahasa & Membaca",
+          listOf(DailyExamSection.LANGUAGE_READING),
+          40,
+          24,
+        ),
+        DailyExamSessionSpec("Mendengarkan", listOf(DailyExamSection.LISTENING), 30, 24),
+      )
+    JlptLevel.N4 ->
+      listOf(
+        DailyExamSessionSpec("Kosakata", listOf(DailyExamSection.VOCAB), 25, 28),
+        DailyExamSessionSpec(
+          "Tata Bahasa & Membaca",
+          listOf(DailyExamSection.LANGUAGE_READING),
+          55,
+          32,
+        ),
+        DailyExamSessionSpec("Mendengarkan", listOf(DailyExamSection.LISTENING), 35, 28),
+      )
+    JlptLevel.N3 ->
+      listOf(
+        DailyExamSessionSpec("Kosakata", listOf(DailyExamSection.VOCAB), 30, 32),
+        DailyExamSessionSpec(
+          "Tata Bahasa & Membaca",
+          listOf(DailyExamSection.LANGUAGE_READING),
+          70,
+          38,
+        ),
+        DailyExamSessionSpec("Mendengarkan", listOf(DailyExamSection.LISTENING), 40, 28),
+      )
+    JlptLevel.N2 ->
+      listOf(
+        DailyExamSessionSpec(
+          "Kosakata, Tata Bahasa & Membaca",
+          listOf(DailyExamSection.VOCAB, DailyExamSection.LANGUAGE_READING),
+          105,
+          78,
+        ),
+        DailyExamSessionSpec("Mendengarkan", listOf(DailyExamSection.LISTENING), 50, 32),
+      )
+    JlptLevel.N1 ->
+      listOf(
+        DailyExamSessionSpec(
+          "Kosakata, Tata Bahasa & Membaca",
+          listOf(DailyExamSection.VOCAB, DailyExamSection.LANGUAGE_READING),
+          110,
+          80,
+        ),
+        DailyExamSessionSpec("Mendengarkan", listOf(DailyExamSection.LISTENING), 55, 36),
+      )
+  }
+
+const val DAILY_EXAM_BREAK_SECONDS = 30
+
+data class DailyExamSessionResult(
+  val title: String,
+  val correct: Int,
+  val total: Int,
+)
+
+data class DailyExamRun(
+  val spec: DailyExamSessionSpec,
+  val questions: List<DailyExamItem>,
+)
+
+data class DailyExamUiState(
+  val selectedLevel: JlptLevel = JlptLevel.N5,
+  val phase: DailyExamPhase = DailyExamPhase.LOBBY,
+  val sessions: List<DailyExamRun> = emptyList(),
+  val sessionIndex: Int = 0,
+  val remainingSeconds: Int = 0,
+  val currentIndex: Int = 0,
+  val selectedAnswers: Map<Int, Int> = emptyMap(),
+  val sessionResults: List<DailyExamSessionResult> = emptyList(),
+  val breakRemainingSeconds: Int = 0,
+  val isPracticeReplay: Boolean = false,
+  val todayDate: String = "",
+  val finishedAtMillis: Long = 0L,
+) {
+  val currentSession: DailyExamRun?
+    get() = sessions.getOrNull(sessionIndex)
+
+  val currentQuestion: DailyExamItem?
+    get() = currentSession?.questions?.getOrNull(currentIndex)
+
+  val totalCorrect: Int
+    get() = sessionResults.sumOf { it.correct }
+
+  val totalQuestions: Int
+    get() = sessionResults.sumOf { it.total }
+}
 
 enum class LevelWorkspaceTab(val label: String) {
   KANJI("Kanji"),
@@ -178,7 +273,7 @@ data class NihongoUiState(
   val flashcard: FlashcardUiState = FlashcardUiState(),
   val quiz: QuizUiState = QuizUiState(),
   val story: StoryUiState = StoryUiState(),
-  val dailyQuiz: DailyQuizUiState = DailyQuizUiState(),
+  val dailyExam: DailyExamUiState = DailyExamUiState(),
   val levelWorkspace: LevelWorkspaceUiState = LevelWorkspaceUiState(),
   val exam: ExamUiState = ExamUiState(),
   val choukai: ChoukaiUiState = ChoukaiUiState(),
@@ -290,8 +385,9 @@ class NihongoViewModel(private val repository: JapaneseLearningRepository) : Vie
   private val _flashcardState = MutableStateFlow(FlashcardUiState())
   private val _quizState = MutableStateFlow(QuizUiState())
   private val _storyState = MutableStateFlow(StoryUiState())
-  private val _dailyQuizState =
-    MutableStateFlow(DailyQuizUiState(todayDate = repository.getTodayDateString()))
+  private val _dailyExamState =
+    MutableStateFlow(DailyExamUiState(todayDate = repository.getTodayDateString()))
+  private var dailyExamTimerJob: Job? = null
   private val _levelWorkspaceState = MutableStateFlow(LevelWorkspaceUiState())
   private val _examState = MutableStateFlow(ExamUiState())
   private var examTimerJob: Job? = null
@@ -324,7 +420,7 @@ class NihongoViewModel(private val repository: JapaneseLearningRepository) : Vie
         _flashcardState,
         _quizState,
         _storyState,
-        _dailyQuizState,
+        _dailyExamState,
         _levelWorkspaceState,
         _examState,
         _choukaiState,
@@ -345,7 +441,7 @@ class NihongoViewModel(private val repository: JapaneseLearningRepository) : Vie
           flashcard = values[8] as FlashcardUiState,
           quiz = values[9] as QuizUiState,
           story = values[10] as StoryUiState,
-          dailyQuiz = values[11] as DailyQuizUiState,
+          dailyExam = values[11] as DailyExamUiState,
           levelWorkspace = values[12] as LevelWorkspaceUiState,
           exam = values[13] as ExamUiState,
           choukai = values[14] as ChoukaiUiState,
@@ -603,73 +699,178 @@ class NihongoViewModel(private val repository: JapaneseLearningRepository) : Vie
     viewModelScope.launch { repository.setThemeMode(mode) }
   }
 
-  fun setDailyQuizLevel(level: JlptLevel) {
-    _dailyQuizState.update { it.copy(selectedLevel = level) }
+  fun setDailyExamLevel(level: JlptLevel) {
+    _dailyExamState.update { it.copy(selectedLevel = level) }
   }
 
-  fun startDailyQuiz(level: JlptLevel = _dailyQuizState.value.selectedLevel) {
+  fun startDailyExam(level: JlptLevel = _dailyExamState.value.selectedLevel) {
+    dailyExamTimerJob?.cancel()
     val today = repository.getTodayDateString()
     val alreadyDone = uiState.value.stats.lastDailyQuizDate == today
-    val questions = buildDailyQuizQuestions(today, level)
-    _dailyQuizState.value =
-      DailyQuizUiState(
+    val levelBank = repository.getDailyExamByLevel(level)
+    val rng = Random("${today}_${level.name}_daily_exam".hashCode().toLong())
+    val sessions =
+      dailyExamSessionsFor(level).mapNotNull { spec ->
+        val pool =
+          spec.sections.flatMap { section ->
+            levelBank.filter { it.section == section }
+          }
+        val picked = pool.shuffled(rng).take(spec.questionCount)
+        if (picked.isEmpty()) null else DailyExamRun(spec = spec, questions = picked)
+      }
+
+    if (sessions.isEmpty()) {
+      _noticeMessage.value =
+        "Soal Ujian Harian ${level.badgeText} belum tersedia. Buka materi premium sekali agar data tersinkron."
+      return
+    }
+
+    _dailyExamState.value =
+      DailyExamUiState(
         selectedLevel = level,
-        isActive = true,
-        isFinished = false,
-        isPracticeReplay = alreadyDone,
-        questions = questions,
+        phase = DailyExamPhase.EXAM,
+        sessions = sessions,
+        sessionIndex = 0,
+        remainingSeconds = sessions.first().spec.durationMinutes * 60,
         currentIndex = 0,
-        selectedOptionIndex = null,
-        correctCount = 0,
-        currentStreak = 0,
+        selectedAnswers = emptyMap(),
+        sessionResults = emptyList(),
+        isPracticeReplay = alreadyDone,
         todayDate = today,
       )
+    startDailyExamTimer()
   }
 
-  fun selectDailyQuizOption(optionIndex: Int) {
-    val state = _dailyQuizState.value
-    if (state.selectedOptionIndex != null) return
-    val currentQ = state.questions.getOrNull(state.currentIndex) ?: return
-    val isCorrect = optionIndex == currentQ.correctIndex
-    if (isCorrect && !state.isPracticeReplay) {
-      viewModelScope.launch { repository.addStars(1) }
-    }
-    _dailyQuizState.update {
-      it.copy(
-        selectedOptionIndex = optionIndex,
-        correctCount = it.correctCount + if (isCorrect) 1 else 0,
-        currentStreak = if (isCorrect) it.currentStreak + 1 else 0,
-      )
+  fun selectDailyExamOption(optionIndex: Int) {
+    val state = _dailyExamState.value
+    if (state.phase != DailyExamPhase.EXAM) return
+    val question = state.currentQuestion ?: return
+    if (optionIndex !in question.options.indices) return
+    _dailyExamState.update {
+      it.copy(selectedAnswers = it.selectedAnswers + (it.currentIndex to optionIndex))
     }
   }
 
-  fun nextDailyQuizQuestion() {
-    val state = _dailyQuizState.value
-    val nextIdx = state.currentIndex + 1
-    if (nextIdx >= state.questions.size) {
+  fun goToDailyExamQuestion(index: Int) {
+    val state = _dailyExamState.value
+    val total = state.currentSession?.questions?.size ?: return
+    if (state.phase != DailyExamPhase.EXAM || total == 0) return
+    _dailyExamState.update { it.copy(currentIndex = index.coerceIn(0, total - 1)) }
+  }
+
+  fun stepDailyExamQuestion(delta: Int) {
+    val state = _dailyExamState.value
+    goToDailyExamQuestion(state.currentIndex + delta)
+  }
+
+  fun finishDailyExamSession() {
+    dailyExamTimerJob?.cancel()
+    val state = _dailyExamState.value
+    if (state.phase != DailyExamPhase.EXAM) return
+    val run = state.currentSession ?: return
+    val correct =
+      run.questions.indices.count { idx ->
+        state.selectedAnswers[idx] == run.questions[idx].correctIndex
+      }
+    val results =
+      state.sessionResults + DailyExamSessionResult(run.spec.title, correct, run.questions.size)
+
+    if (state.sessionIndex >= state.sessions.lastIndex) {
       val today = repository.getTodayDateString()
       val yesterday = repository.getYesterdayDateString()
       viewModelScope.launch {
-        repository.recordDailyQuizCompletion(
-          correctCount = state.correctCount,
-          totalCount = state.questions.size,
+        repository.recordDailyExamCompletion(
+          correctCount = results.sumOf { it.correct },
+          totalCount = results.sumOf { it.total },
           todayDate = today,
           yesterdayDate = yesterday,
         )
       }
-      _dailyQuizState.update { it.copy(isFinished = true) }
+      _dailyExamState.update {
+        it.copy(
+          phase = DailyExamPhase.CERTIFICATE,
+          sessionResults = results,
+          finishedAtMillis = System.currentTimeMillis(),
+        )
+      }
     } else {
-      _dailyQuizState.update { it.copy(currentIndex = nextIdx, selectedOptionIndex = null) }
+      _dailyExamState.update {
+        it.copy(
+          phase = DailyExamPhase.BREAK,
+          sessionResults = results,
+          breakRemainingSeconds = DAILY_EXAM_BREAK_SECONDS,
+        )
+      }
+      startDailyExamBreakTimer()
     }
   }
 
-  fun exitDailyQuiz() {
-    _dailyQuizState.update {
-      DailyQuizUiState(
-        selectedLevel = it.selectedLevel,
+  fun skipDailyExamBreak() {
+    val state = _dailyExamState.value
+    if (state.phase != DailyExamPhase.BREAK) return
+    dailyExamTimerJob?.cancel()
+    startDailyExamSession(state.sessionIndex + 1)
+  }
+
+  fun exitDailyExam() {
+    dailyExamTimerJob?.cancel()
+    _dailyExamState.value =
+      DailyExamUiState(
+        selectedLevel = _dailyExamState.value.selectedLevel,
         todayDate = repository.getTodayDateString(),
       )
+  }
+
+  private fun startDailyExamSession(index: Int) {
+    val state = _dailyExamState.value
+    val run = state.sessions.getOrNull(index) ?: return
+    _dailyExamState.update {
+      it.copy(
+        phase = DailyExamPhase.EXAM,
+        sessionIndex = index,
+        remainingSeconds = run.spec.durationMinutes * 60,
+        currentIndex = 0,
+        selectedAnswers = emptyMap(),
+        breakRemainingSeconds = 0,
+      )
     }
+    startDailyExamTimer()
+  }
+
+  private fun startDailyExamTimer() {
+    dailyExamTimerJob?.cancel()
+    dailyExamTimerJob =
+      viewModelScope.launch {
+        while (true) {
+          delay(1000L)
+          val cur = _dailyExamState.value
+          if (cur.phase != DailyExamPhase.EXAM) break
+          val nextSec = (cur.remainingSeconds - 1).coerceAtLeast(0)
+          _dailyExamState.update { it.copy(remainingSeconds = nextSec) }
+          if (nextSec == 0) {
+            finishDailyExamSession()
+            break
+          }
+        }
+      }
+  }
+
+  private fun startDailyExamBreakTimer() {
+    dailyExamTimerJob?.cancel()
+    dailyExamTimerJob =
+      viewModelScope.launch {
+        while (true) {
+          delay(1000L)
+          val cur = _dailyExamState.value
+          if (cur.phase != DailyExamPhase.BREAK) break
+          val nextSec = (cur.breakRemainingSeconds - 1).coerceAtLeast(0)
+          _dailyExamState.update { it.copy(breakRemainingSeconds = nextSec) }
+          if (nextSec == 0) {
+            startDailyExamSession(cur.sessionIndex + 1)
+            break
+          }
+        }
+      }
   }
 
   // ==================== LEVEL WORKSPACE (N5 / N4 / N3 / N2 / N1) ====================
@@ -1110,116 +1311,6 @@ class NihongoViewModel(private val repository: JapaneseLearningRepository) : Vie
 
   fun resetAllProgress() {
     viewModelScope.launch { repository.resetProgress() }
-  }
-
-  private fun buildDailyQuizQuestions(dateSeed: String, level: JlptLevel): List<QuizQuestion> {
-    val rng = Random("${dateSeed}_${level.name}".hashCode().toLong())
-    val questions = mutableListOf<QuizQuestion>()
-
-    val levelKanji = repository.getKanjiByLevel(level)
-    val levelVocab = allVocab.filter { it.level == level }
-    val levelParticles = allParticles.filter { it.level == level }
-
-    // 4 Kanji from selected level
-    val selectedKanji = levelKanji.shuffled(rng).take(4)
-    selectedKanji.forEach { item ->
-      val distractors =
-        levelKanji
-          .filter { it.meaningId != item.meaningId }
-          .map { it.meaningId }
-          .distinct()
-          .shuffled(rng)
-          .take(3)
-      val options = (distractors + item.meaningId).shuffled(rng)
-      questions.add(
-        QuizQuestion(
-          prompt = item.kanji,
-          subPrompt = "Kanji ${level.badgeText} â€¢ Apa artinya?",
-          speakText = item.exampleWord,
-          options = options,
-          correctIndex = options.indexOf(item.meaningId),
-          explanation =
-            "${item.kanji} artinya '${item.meaningId}'. Contoh: ${item.exampleWord} (${item.exampleReading}).",
-        )
-      )
-    }
-
-    // 4 Vocab from selected level
-    levelVocab.shuffled(rng).take(4).forEach { item ->
-      val distractorPool =
-        levelVocab.filter { it.meaningId != item.meaningId }.ifEmpty {
-          allVocab.filter { it.meaningId != item.meaningId }
-        }
-      val distractors =
-        distractorPool.map { it.meaningId }.distinct().shuffled(rng).take(3)
-      val options = (distractors + item.meaningId).shuffled(rng)
-      questions.add(
-        QuizQuestion(
-          prompt = item.word,
-          subPrompt = "${item.reading} (${level.badgeText}) â€¢ Apa artinya?",
-          speakText = item.word,
-          options = options,
-          correctIndex = options.indexOf(item.meaningId),
-          explanation = "${item.word} (${item.romaji}) berarti '${item.meaningId}'.",
-        )
-      )
-    }
-
-    // 2 Particles from selected level
-    levelParticles.shuffled(rng).take(2).forEach { item ->
-      val distractors =
-        levelParticles
-          .filter { it.particle != item.particle }
-          .map { it.particle }
-          .distinct()
-          .shuffled(rng)
-          .take(3)
-      val options = (distractors + item.particle).shuffled(rng)
-      questions.add(
-        QuizQuestion(
-          prompt = item.blankSentenceJp,
-          subPrompt = "Partikel ${level.badgeText} â€¢ Pilih partikel yang tepat",
-          speakText = item.fullSentenceJp,
-          options = options,
-          correctIndex = options.indexOf(item.particle),
-          explanation =
-            "${item.fullSentenceJp} â€” '${item.particle}' berarti ${item.meaningId}. (${item.sentenceMeaningId})",
-        )
-      )
-    }
-
-    // Ensure 10 questions even if a secondary pool was small
-    if (questions.size < 10) {
-      val remainingNeeded = 10 - questions.size
-      val usedPrompts = questions.map { it.prompt }.toSet()
-      levelKanji
-        .filter { it.kanji !in usedPrompts }
-        .shuffled(rng)
-        .take(remainingNeeded)
-        .forEach { item ->
-          val distractors =
-            levelKanji
-              .filter { it.meaningId != item.meaningId }
-              .map { it.meaningId }
-              .distinct()
-              .shuffled(rng)
-              .take(3)
-          val options = (distractors + item.meaningId).shuffled(rng)
-          questions.add(
-            QuizQuestion(
-              prompt = item.kanji,
-              subPrompt = "Kanji ${level.badgeText} â€¢ Apa artinya?",
-              speakText = item.exampleWord,
-              options = options,
-              correctIndex = options.indexOf(item.meaningId),
-              explanation =
-                "${item.kanji} artinya '${item.meaningId}'. Contoh: ${item.exampleWord} (${item.exampleReading}).",
-            )
-          )
-        }
-    }
-
-    return questions.shuffled(rng)
   }
 
   private fun buildQuizQuestions(topic: QuizTopic): List<QuizQuestion> {

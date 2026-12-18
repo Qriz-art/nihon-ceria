@@ -18,6 +18,7 @@ data class PremiumContentPayload(
   val stories: List<RemoteStory> = emptyList(),
   val choukai: List<RemoteChoukai> = emptyList(),
   val exam: List<RemoteExamItem> = emptyList(),
+  val dailyExam: List<RemoteDailyExamItem> = emptyList(),
 )
 
 @JsonClass(generateAdapter = false)
@@ -133,5 +134,22 @@ data class RemoteExamItem(
   val options: List<String> = emptyList(),
   val correctIndex: Int = 0,
   val explanationJp: String = "",
+  val sortOrder: Int = 0,
+)
+
+@JsonClass(generateAdapter = false)
+data class RemoteDailyExamItem(
+  val id: String = "",
+  val level: String = "",
+  val section: String = "VOCAB",
+  val kategori: String = "",
+  val instructionJp: String = "",
+  val passageJp: String = "",
+  val promptJp: String = "",
+  val options: List<String> = emptyList(),
+  val correctIndex: Int = 0,
+  val explanationJp: String = "",
+  val situationJp: String = "",
+  val turns: List<RemoteChoukaiTurn> = emptyList(),
   val sortOrder: Int = 0,
 )

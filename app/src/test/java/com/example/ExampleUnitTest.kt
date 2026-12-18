@@ -14,11 +14,13 @@ import com.example.data.curriculum.KatakanaCurriculum
 import com.example.data.curriculum.ParticleCurriculum
 import com.example.data.curriculum.StoryCurriculum
 import com.example.data.curriculum.VocabCurriculum
+import com.example.data.model.DailyExamSection
 import com.example.data.model.JlptLevel
 import com.example.data.model.KanaGroup
 import com.example.ui.components.KanjiStrokeEngine
 import com.example.ui.components.KanjiStrokeMatcher
 import com.example.ui.components.StrokePoint
+import com.example.ui.dailyExamSessionsFor
 import com.example.ui.nextHafalanWeight
 import com.example.ui.pickWeightedHafalanId
 import com.example.util.KanaRomajiConverter
@@ -303,5 +305,22 @@ class ExampleUnitTest {
     }
     assertTrue("Expected 'a' to dominate (got $aCount)", aCount > 1800)
     assertTrue(pickWeightedHafalanId(emptyList(), weights, rng) == null)
+  }
+
+  @Test
+  fun dailyExamSessions_matchJlptDurationsPerLevel() {
+    val n5 = dailyExamSessionsFor(JlptLevel.N5)
+    assertEquals(3, n5.size)
+    assertEquals(90, n5.sumOf { it.durationMinutes })
+    assertEquals(listOf(DailyExamSection.VOCAB), n5[0].sections)
+
+    val n2 = dailyExamSessionsFor(JlptLevel.N2)
+    assertEquals(2, n2.size)
+    assertEquals(listOf(DailyExamSection.VOCAB, DailyExamSection.LANGUAGE_READING), n2[0].sections)
+    assertEquals(155, n2.sumOf { it.durationMinutes })
+
+    assertEquals(115, dailyExamSessionsFor(JlptLevel.N4).sumOf { it.durationMinutes })
+    assertEquals(140, dailyExamSessionsFor(JlptLevel.N3).sumOf { it.durationMinutes })
+    assertEquals(165, dailyExamSessionsFor(JlptLevel.N1).sumOf { it.durationMinutes })
   }
 }

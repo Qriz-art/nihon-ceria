@@ -7,6 +7,8 @@ import com.example.data.curriculum.ChoukaiTurn
 import com.example.data.curriculum.CuratedExamGrammarItem
 import com.example.data.curriculum.CuratedJlptItem
 import com.example.data.curriculum.ExamQuestionFormat
+import com.example.data.model.DailyExamItem
+import com.example.data.model.DailyExamSection
 import com.example.data.model.JlptLevel
 import com.example.data.model.KanjiItem
 import com.example.data.model.ParticleItem
@@ -24,6 +26,7 @@ data class MappedPremiumContent(
   val choukai: List<ChoukaiQuestion> = emptyList(),
   val examCurated: List<CuratedJlptItem> = emptyList(),
   val examGrammar: List<CuratedExamGrammarItem> = emptyList(),
+  val dailyExam: List<DailyExamItem> = emptyList(),
 )
 
 private fun parseLevel(raw: String): JlptLevel? =
@@ -185,6 +188,37 @@ fun PremiumContentPayload.toMapped(): MappedPremiumContent {
     row.toCuratedGrammar(level)?.let(grammar::add)
   }
 
+  val mappedDailyExam =
+    dailyExam.mapNotNull { row ->
+      val level = parseLevel(row.level) ?: return@mapNotNull null
+      val section =
+        runCatching { DailyExamSection.valueOf(row.section.trim().uppercase()) }.getOrNull()
+          ?: return@mapNotNull null
+      if (row.promptJp.isBlank()) return@mapNotNull null
+      if (row.options.size < 2 || row.correctIndex !in row.options.indices) {
+        return@mapNotNull null
+      }
+      DailyExamItem(
+        id = row.id,
+        level = level,
+        section = section,
+        instructionJp = row.instructionJp,
+        passageJp = row.passageJp,
+        promptJp = row.promptJp,
+        options = row.options,
+        correctIndex = row.correctIndex,
+        explanationJp = row.explanationJp,
+        situationJp = row.situationJp,
+        turns =
+          row.turns.map { turn ->
+            val role =
+              runCatching { ChoukaiSpeakerRole.valueOf(turn.speaker.trim().uppercase()) }
+                .getOrDefault(ChoukaiSpeakerRole.NARRATOR)
+            ChoukaiTurn(speaker = role, textJp = turn.textJp)
+          },
+      )
+    }
+
   return MappedPremiumContent(
     kanji = mappedKanji,
     vocab = mappedVocab,
@@ -193,5 +227,6 @@ fun PremiumContentPayload.toMapped(): MappedPremiumContent {
     choukai = mappedChoukai,
     examCurated = curated,
     examGrammar = grammar,
+    dailyExam = mappedDailyExam,
   )
 }
