@@ -11,7 +11,7 @@ import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -24,22 +24,24 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.ArrowForward
 import androidx.compose.material.icons.rounded.CheckCircle
-import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Save
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.Timer
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -48,6 +50,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -58,6 +61,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.graphics.rememberGraphicsLayer
@@ -65,6 +69,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.FileProvider
@@ -76,7 +81,6 @@ import com.example.ui.DailyExamPhase
 import com.example.ui.DailyExamUiState
 import com.example.ui.components.LevelBadge
 import com.example.ui.components.ToyButton
-import com.example.ui.components.ToyCard
 import com.example.ui.dailyExamSessionsFor
 import com.example.ui.theme.BerryDark
 import com.example.ui.theme.BerryLight
@@ -202,39 +206,26 @@ private fun DailyExamLobby(
       modifier = Modifier.widthIn(max = 640.dp).fillMaxWidth(),
       verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-      Row(
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
-      ) {
-        Box(
-          modifier = Modifier.size(52.dp).clip(RoundedCornerShape(16.dp)).background(BerryPrimary),
-          contentAlignment = Alignment.Center,
-        ) {
-          Icon(
-            imageVector = Icons.Rounded.Timer,
-            contentDescription = null,
-            tint = Color.White,
-            modifier = Modifier.size(28.dp),
-          )
-        }
-        Column(modifier = Modifier.weight(1f)) {
-          Text(
-            text = "Ujian Harian",
-            style = MaterialTheme.typography.headlineSmall,
-            color = MaterialTheme.colorScheme.onBackground,
-          )
-          Text(
-            text = "Simulasi JLPT penuh • pilih level N5-N1",
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-          )
-        }
-      }
+      Text(
+        text = "Ujian Harian",
+        style = MaterialTheme.typography.headlineSmall,
+        color = MaterialTheme.colorScheme.onBackground,
+      )
+      Text(
+        text = "Simulasi JLPT penuh • pilih level N5-N1",
+        style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+      )
 
       if (streakDays > 0 || isDoneToday) {
-        ToyCard(containerColor = SunnyGoldLight, lipColor = SunnyGold, cornerRadius = 20.dp) {
+        Surface(
+          modifier = Modifier.fillMaxWidth(),
+          shape = RoundedCornerShape(16.dp),
+          color = SunnyGoldLight,
+          border = BorderStroke(1.dp, SunnyGold.copy(alpha = 0.55f)),
+        ) {
           Row(
-            modifier = Modifier.fillMaxWidth().padding(14.dp),
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(10.dp),
           ) {
@@ -254,7 +245,12 @@ private fun DailyExamLobby(
       }
 
       if (!isPremium) {
-        ToyCard(containerColor = BerryLight, lipColor = BerryPrimary, cornerRadius = 24.dp) {
+        Surface(
+          modifier = Modifier.fillMaxWidth(),
+          shape = RoundedCornerShape(16.dp),
+          color = BerryLight,
+          border = BorderStroke(1.dp, BerryPrimary.copy(alpha = 0.45f)),
+        ) {
           Column(
             modifier = Modifier.fillMaxWidth().padding(20.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
@@ -264,7 +260,7 @@ private fun DailyExamLobby(
               imageVector = Icons.Rounded.Lock,
               contentDescription = null,
               tint = BerryPrimary,
-              modifier = Modifier.size(44.dp),
+              modifier = Modifier.size(36.dp),
             )
             Text(
               text = "Ujian Harian adalah materi premium",
@@ -285,33 +281,48 @@ private fun DailyExamLobby(
       Text(
         text = "Pilih Level",
         style = MaterialTheme.typography.titleMedium,
+        fontWeight = FontWeight.Bold,
         color = MaterialTheme.colorScheme.onBackground,
       )
       Row(
-        modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+        modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
       ) {
         JlptLevel.entries.forEach { lvl ->
           val isSelected = lvl == level
           val chipPalette = dailyExamPalette(lvl)
-          FilterChip(
-            selected = isSelected,
-            onClick = { onSelectLevel(lvl) },
-            label = { Text(lvl.badgeText, style = MaterialTheme.typography.labelLarge) },
-            colors =
-              FilterChipDefaults.filterChipColors(
-                selectedContainerColor = chipPalette.accent,
-                selectedLabelColor = Color.White,
+          Surface(
+            modifier =
+              Modifier.weight(1f)
+                .height(48.dp)
+                .clip(RoundedCornerShape(14.dp))
+                .clickable { onSelectLevel(lvl) }
+                .testTag("daily_exam_level_${lvl.name.lowercase()}"),
+            shape = RoundedCornerShape(14.dp),
+            color = if (isSelected) chipPalette.accent else MaterialTheme.colorScheme.surface,
+            border =
+              BorderStroke(
+                1.5.dp,
+                if (isSelected) chipPalette.accent else MaterialTheme.colorScheme.outline,
               ),
-            modifier = Modifier.testTag("daily_exam_level_${lvl.name.lowercase()}"),
-          )
+          ) {
+            Box(contentAlignment = Alignment.Center) {
+              Text(
+                text = lvl.badgeText,
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.ExtraBold,
+                color = if (isSelected) Color.White else MaterialTheme.colorScheme.onSurface,
+              )
+            }
+          }
         }
       }
 
-      ToyCard(
-        containerColor = palette.soft,
-        lipColor = palette.accent,
-        cornerRadius = 24.dp,
+      Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(16.dp),
+        color = MaterialTheme.colorScheme.surface,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
       ) {
         Column(
           modifier = Modifier.fillMaxWidth().padding(16.dp),
@@ -329,7 +340,7 @@ private fun DailyExamLobby(
             Text(
               text = "Struktur Ujian ${level.badgeText}",
               style = MaterialTheme.typography.titleMedium,
-              color = palette.dark,
+              color = MaterialTheme.colorScheme.onSurface,
             )
           }
           sessions.forEachIndexed { index, session ->
@@ -340,20 +351,20 @@ private fun DailyExamLobby(
               Text(
                 text = "Sesi ${index + 1}: ${session.title}",
                 style = MaterialTheme.typography.bodyMedium,
-                color = palette.dark,
+                color = MaterialTheme.colorScheme.onSurface,
                 modifier = Modifier.weight(1f),
               )
               Text(
                 text = "${session.durationMinutes} menit • ±${session.questionCount} soal",
                 style = MaterialTheme.typography.labelMedium,
-                color = palette.dark,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
               )
             }
           }
           Text(
             text = "Jeda ${DAILY_EXAM_BREAK_SECONDS} detik antar sesi. Waktu berjalan otomatis.",
             style = MaterialTheme.typography.labelMedium,
-            color = palette.dark.copy(alpha = 0.8f),
+            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.8f),
           )
         }
       }
@@ -398,253 +409,381 @@ private fun DailyExamActive(
   val palette = dailyExamPalette(state.selectedLevel)
   var showExitDialog by remember { mutableStateOf(false) }
   val selected = state.selectedAnswers[state.currentIndex]
+  val total = session.questions.size.coerceAtLeast(1)
+  val answeredCount = state.selectedAnswers.size
+  val progress = (state.currentIndex + 1).toFloat() / total
+  val stripState = rememberLazyListState()
+
+  LaunchedEffect(state.currentIndex) {
+    stripState.animateScrollToItem((state.currentIndex - 2).coerceAtLeast(0))
+  }
 
   BackHandler { showExitDialog = true }
 
   if (showExitDialog) {
     AlertDialog(
       onDismissRequest = { showExitDialog = false },
-      title = { Text("Keluar dari ujian?") },
-      text = { Text("Jawaban dan waktu sesi ini akan hilang. Ujian bisa dimulai ulang dari awal.") },
+      title = { Text("試験をちゅうししますか？", style = MaterialTheme.typography.titleLarge) },
+      text = {
+        Text(
+          "とちゅうまでの回答は保存されません。",
+          style = MaterialTheme.typography.bodyMedium,
+        )
+      },
       confirmButton = {
         TextButton(
           onClick = {
             showExitDialog = false
             onExitExam()
-          }
+          },
+          modifier = Modifier.testTag("daily_exam_exit_confirm"),
         ) {
-          Text("Keluar")
+          Text("終了する", color = CrimsonPrimary, fontWeight = FontWeight.Bold)
         }
       },
       dismissButton = {
-        TextButton(onClick = { showExitDialog = false }) { Text("Lanjut Ujian") }
+        TextButton(onClick = { showExitDialog = false }) {
+          Text("つづける", fontWeight = FontWeight.Bold)
+        }
       },
     )
   }
 
-  Column(
-    modifier = modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
-    horizontalAlignment = Alignment.CenterHorizontally,
-  ) {
-    Column(
-      modifier = Modifier.widthIn(max = 680.dp).fillMaxWidth(),
-      verticalArrangement = Arrangement.spacedBy(12.dp),
+  Column(modifier = modifier.fillMaxSize()) {
+    Surface(
+      modifier = Modifier.fillMaxWidth(),
+      color = MaterialTheme.colorScheme.surface,
+      shadowElevation = 2.dp,
     ) {
       Row(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
       ) {
         IconButton(
           onClick = { showExitDialog = true },
           modifier = Modifier.testTag("daily_exam_exit"),
         ) {
-          Icon(Icons.Rounded.Close, contentDescription = "Keluar ujian")
-        }
-        Column(modifier = Modifier.weight(1f)) {
-          Text(
-            text = "Sesi ${state.sessionIndex + 1}/${state.sessions.size}: ${session.spec.title}",
-            style = MaterialTheme.typography.titleMedium,
-            color = MaterialTheme.colorScheme.onBackground,
-            maxLines = 1,
+          Icon(
+            imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+            contentDescription = "Keluar ujian",
           )
+        }
+        Text(
+          text = "${state.selectedLevel.badgeText} 日本語模擬試験",
+          style = MaterialTheme.typography.titleLarge,
+          color = MaterialTheme.colorScheme.onSurface,
+          maxLines = 1,
+          overflow = TextOverflow.Ellipsis,
+          modifier = Modifier.weight(1f),
+        )
+        val urgent = state.remainingSeconds <= 60
+        Surface(
+          shape = RoundedCornerShape(50),
+          color = if (urgent) CrimsonLight else palette.soft,
+          modifier = Modifier.padding(end = 6.dp),
+        ) {
+          Row(
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+          ) {
+            Icon(
+              imageVector = Icons.Rounded.Timer,
+              contentDescription = "残り時間",
+              tint = if (urgent) CrimsonPrimary else palette.accent,
+              modifier = Modifier.size(16.dp),
+            )
+            Text(
+              text = formatClock(state.remainingSeconds),
+              style = MaterialTheme.typography.labelLarge,
+              fontWeight = FontWeight.Bold,
+              color = if (urgent) CrimsonPrimary else palette.dark,
+            )
+          }
+        }
+      }
+    }
+
+    Column(
+      modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
+      horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+      Column(
+        modifier = Modifier.widthIn(max = 640.dp).fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+      ) {
+        Row(
+          modifier = Modifier.fillMaxWidth(),
+          verticalAlignment = Alignment.CenterVertically,
+          horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+          Column(modifier = Modifier.weight(1f)) {
+            Text(
+              text = "問 ${state.currentIndex + 1} / $total",
+              style = MaterialTheme.typography.titleMedium,
+              fontWeight = FontWeight.Bold,
+            )
+            Text(
+              text = "Sesi ${state.sessionIndex + 1}/${state.sessions.size}: ${session.spec.title}",
+              style = MaterialTheme.typography.labelMedium,
+              color = MaterialTheme.colorScheme.onSurfaceVariant,
+              maxLines = 1,
+              overflow = TextOverflow.Ellipsis,
+            )
+          }
           Text(
-            text = "Soal ${state.currentIndex + 1} / ${session.questions.size}",
-            style = MaterialTheme.typography.labelMedium,
+            text = "解答 $answeredCount/$total",
+            style = MaterialTheme.typography.labelLarge,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
           )
         }
-        Surface(shape = RoundedCornerShape(14.dp), color = palette.soft) {
-          Text(
-            text = formatClock(state.remainingSeconds),
-            style = MaterialTheme.typography.titleMedium,
-            fontWeight = FontWeight.Bold,
-            color = palette.dark,
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
-          )
-        }
-      }
 
-      LinearProgressIndicator(
-        progress = { (state.currentIndex + 1f) / session.questions.size.coerceAtLeast(1) },
-        modifier = Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(50)),
-        color = palette.accent,
-        trackColor = palette.soft,
-      )
+        LinearProgressIndicator(
+          progress = { progress },
+          modifier = Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(50)),
+          color = palette.accent,
+          trackColor = palette.soft,
+          strokeCap = StrokeCap.Round,
+        )
 
-      ToyCard(
-        containerColor = MaterialTheme.colorScheme.surface,
-        lipColor = palette.accent,
-        cornerRadius = 24.dp,
-      ) {
-        Column(
-          modifier = Modifier.fillMaxWidth().padding(18.dp),
-          verticalArrangement = Arrangement.spacedBy(10.dp),
+        LazyRow(
+          state = stripState,
+          horizontalArrangement = Arrangement.spacedBy(6.dp),
+          contentPadding = PaddingValues(vertical = 2.dp),
         ) {
-          if (question.instructionJp.isNotBlank()) {
-            Text(
-              text = question.instructionJp,
-              style = MaterialTheme.typography.bodyMedium,
-              color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-          }
-          if (question.passageJp.isNotBlank()) {
-            Surface(shape = RoundedCornerShape(14.dp), color = palette.soft) {
-              Text(
-                text = question.passageJp,
-                style = MaterialTheme.typography.bodyLarge,
-                color = palette.dark,
-                modifier = Modifier.fillMaxWidth().padding(12.dp),
-              )
-            }
-          }
-          Text(
-            text = question.promptJp,
-            style = MaterialTheme.typography.headlineSmall,
-            fontWeight = FontWeight.Bold,
-            color = MaterialTheme.colorScheme.onSurface,
-          )
-
-          if (question.section == DailyExamSection.LISTENING) {
-            Surface(shape = RoundedCornerShape(14.dp), color = palette.soft) {
-              Column(
-                modifier = Modifier.fillMaxWidth().padding(10.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-              ) {
+          itemsIndexed(session.questions) { idx, _ ->
+            val isCurrent = idx == state.currentIndex
+            val isAnswered = state.selectedAnswers.containsKey(idx)
+            Surface(
+              modifier =
+                Modifier.size(36.dp)
+                  .clip(CircleShape)
+                  .clickable { onGoToQuestion(idx) }
+                  .testTag("daily_exam_nav_$idx"),
+              shape = CircleShape,
+              color =
+                when {
+                  isCurrent -> palette.accent
+                  isAnswered -> palette.soft
+                  else -> MaterialTheme.colorScheme.surface
+                },
+              border =
+                BorderStroke(
+                  width = if (isCurrent) 2.dp else 1.dp,
+                  color =
+                    if (isCurrent || isAnswered) palette.accent
+                    else MaterialTheme.colorScheme.outlineVariant,
+                ),
+            ) {
+              Box(contentAlignment = Alignment.Center) {
                 Text(
-                  text = "Audio soal mendengarkan",
-                  style = MaterialTheme.typography.labelLarge,
-                  color = palette.dark,
+                  text = "${idx + 1}",
+                  style = MaterialTheme.typography.labelMedium,
+                  fontWeight = FontWeight.Bold,
+                  color = if (isCurrent) Color.White else palette.dark,
                 )
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                  ToyButton(
-                    text = "Putar Semua",
-                    onClick = { onPlayListeningFull(question) },
-                    containerColor = palette.accent,
-                    icon = Icons.Rounded.PlayArrow,
-                    testTag = "daily_exam_play_full",
-                  )
-                  ToyButton(
-                    text = "Pertanyaan",
-                    onClick = { onPlayListeningQuestion(question) },
-                    containerColor = SkyPrimary,
-                    testTag = "daily_exam_play_question",
-                  )
-                }
               }
             }
           }
+        }
 
-          question.options.forEachIndexed { index, optionText ->
-            val isSelected = selected == index
-            val letter = listOf("A", "B", "C", "D").getOrElse(index) { "${index + 1}" }
-            ToyCard(
-              containerColor =
-                if (isSelected) palette.soft else MaterialTheme.colorScheme.surface,
-              lipColor = if (isSelected) palette.accent else SkyLight,
-              cornerRadius = 18.dp,
-              onClick = { onSelectOption(index) },
-              testTag = "daily_exam_option_$index",
-            ) {
-              Row(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
+        Surface(
+          modifier = Modifier.fillMaxWidth(),
+          shape = RoundedCornerShape(18.dp),
+          color = MaterialTheme.colorScheme.surface,
+          border = BorderStroke(1.2.dp, MaterialTheme.colorScheme.outlineVariant),
+          tonalElevation = 1.dp,
+        ) {
+          Column(
+            modifier = Modifier.fillMaxWidth().padding(18.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+          ) {
+            if (question.instructionJp.isNotBlank()) {
+              Text(
+                text = question.instructionJp,
+                style = MaterialTheme.typography.bodyMedium,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+              )
+            }
+
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+
+            if (question.passageJp.isNotBlank()) {
+              Surface(
+                shape = RoundedCornerShape(12.dp),
+                color = palette.soft.copy(alpha = 0.45f),
               ) {
-                Box(
-                  modifier =
-                    Modifier.size(30.dp)
-                      .clip(RoundedCornerShape(9.dp))
-                      .background(if (isSelected) palette.accent else palette.soft),
-                  contentAlignment = Alignment.Center,
-                ) {
-                  Text(
-                    text = letter,
-                    style = MaterialTheme.typography.titleSmall,
-                    color = if (isSelected) Color.White else palette.dark,
-                  )
-                }
                 Text(
-                  text = optionText,
-                  style = MaterialTheme.typography.titleMedium,
+                  text = question.passageJp,
+                  style = MaterialTheme.typography.bodyLarge,
                   color = MaterialTheme.colorScheme.onSurface,
-                  modifier = Modifier.weight(1f),
+                  modifier = Modifier.fillMaxWidth().padding(12.dp),
                 )
-                if (question.section == DailyExamSection.LISTENING) {
-                  IconButton(onClick = { onPlayListeningOption(question, index) }) {
+              }
+            }
+
+            Text(
+              text = question.promptJp,
+              fontSize = 20.sp,
+              lineHeight = 32.sp,
+              fontWeight = FontWeight.Medium,
+              color = MaterialTheme.colorScheme.onSurface,
+              modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+            )
+
+            if (question.section == DailyExamSection.LISTENING) {
+              Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Surface(
+                  onClick = { onPlayListeningFull(question) },
+                  shape = RoundedCornerShape(50),
+                  color = palette.soft,
+                  contentColor = palette.dark,
+                  modifier = Modifier.testTag("daily_exam_play_full"),
+                ) {
+                  Row(
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                  ) {
                     Icon(
                       imageVector = Icons.Rounded.PlayArrow,
-                      contentDescription = "Putar pilihan ${letter}",
-                      tint = palette.accent,
+                      contentDescription = null,
+                      modifier = Modifier.size(18.dp),
                     )
+                    Text("全再生", style = MaterialTheme.typography.labelLarge)
+                  }
+                }
+                Surface(
+                  onClick = { onPlayListeningQuestion(question) },
+                  shape = RoundedCornerShape(50),
+                  color = palette.soft,
+                  contentColor = palette.dark,
+                  modifier = Modifier.testTag("daily_exam_play_question"),
+                ) {
+                  Row(
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                  ) {
+                    Icon(
+                      imageVector = Icons.Rounded.PlayArrow,
+                      contentDescription = null,
+                      modifier = Modifier.size(18.dp),
+                    )
+                    Text("質問", style = MaterialTheme.typography.labelLarge)
                   }
                 }
               }
             }
           }
         }
-      }
 
-      Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
-      ) {
-        ToyButton(
-          text = "Sebelumnya",
-          onClick = { onStepQuestion(-1) },
-          containerColor = SkyPrimary,
-          icon = Icons.AutoMirrored.Rounded.ArrowBack,
-          modifier = Modifier.weight(1f),
-          testTag = "daily_exam_prev",
-        )
-        ToyButton(
-          text = "Berikutnya",
-          onClick = { onStepQuestion(1) },
-          containerColor = SkyPrimary,
-          icon = Icons.AutoMirrored.Rounded.ArrowForward,
-          modifier = Modifier.weight(1f),
-          testTag = "daily_exam_next",
-        )
-      }
-
-      Row(
-        modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
-      ) {
-        session.questions.indices.forEach { idx ->
-          val answered = state.selectedAnswers.containsKey(idx)
-          val isCurrent = idx == state.currentIndex
+        question.options.forEachIndexed { index, optionText ->
+          val isSelected = selected == index
           Surface(
-            shape = RoundedCornerShape(10.dp),
-            color =
-              when {
-                isCurrent -> palette.accent
-                answered -> palette.soft
-                else -> MaterialTheme.colorScheme.surface
-              },
-            border = BorderStroke(1.dp, palette.accent.copy(alpha = 0.6f)),
-            onClick = { onGoToQuestion(idx) },
-            modifier = Modifier.size(36.dp).testTag("daily_exam_nav_$idx"),
+            modifier =
+              Modifier.fillMaxWidth()
+                .clip(RoundedCornerShape(14.dp))
+                .clickable { onSelectOption(index) }
+                .testTag("daily_exam_option_$index"),
+            shape = RoundedCornerShape(14.dp),
+            color = if (isSelected) palette.soft else MaterialTheme.colorScheme.surface,
+            border =
+              BorderStroke(
+                width = if (isSelected) 2.dp else 1.dp,
+                color =
+                  if (isSelected) palette.accent else MaterialTheme.colorScheme.outlineVariant,
+              ),
           ) {
-            Box(contentAlignment = Alignment.Center) {
+            Row(
+              modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 13.dp),
+              verticalAlignment = Alignment.CenterVertically,
+              horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+              Box(
+                modifier =
+                  Modifier.size(30.dp)
+                    .clip(CircleShape)
+                    .background(if (isSelected) palette.accent else palette.soft),
+                contentAlignment = Alignment.Center,
+              ) {
+                Text(
+                  text = "${index + 1}",
+                  style = MaterialTheme.typography.titleSmall,
+                  fontWeight = FontWeight.Bold,
+                  color = if (isSelected) Color.White else palette.dark,
+                )
+              }
               Text(
-                text = "${idx + 1}",
-                style = MaterialTheme.typography.labelMedium,
-                color = if (isCurrent) Color.White else palette.dark,
+                text = optionText,
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                lineHeight = 26.sp,
+                color = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.weight(1f),
               )
+              if (question.section == DailyExamSection.LISTENING) {
+                IconButton(onClick = { onPlayListeningOption(question, index) }) {
+                  Icon(
+                    imageVector = Icons.Rounded.PlayArrow,
+                    contentDescription = "Putar pilihan ${index + 1}",
+                    tint = palette.accent,
+                  )
+                }
+              }
             }
           }
         }
-      }
 
-      ToyButton(
-        text = if (state.sessionIndex >= state.sessions.lastIndex) "Selesai & Lihat Skor" else "Selesai Sesi Ini",
-        onClick = onFinishSession,
-        containerColor = BerryPrimary,
-        icon = Icons.AutoMirrored.Rounded.ArrowForward,
-        modifier = Modifier.fillMaxWidth(),
-        testTag = "daily_exam_finish_session",
-      )
+        Row(
+          modifier = Modifier.fillMaxWidth(),
+          horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+          if (state.currentIndex > 0) {
+            ToyButton(
+              text = "まえへ",
+              onClick = { onStepQuestion(-1) },
+              containerColor = palette.dark,
+              icon = Icons.AutoMirrored.Rounded.ArrowBack,
+              modifier = Modifier.weight(1f),
+              testTag = "daily_exam_prev",
+            )
+          }
+          if (state.currentIndex < total - 1) {
+            ToyButton(
+              text = "つぎへ",
+              onClick = { onStepQuestion(1) },
+              containerColor = palette.accent,
+              icon = Icons.AutoMirrored.Rounded.ArrowForward,
+              modifier = Modifier.weight(1f),
+              testTag = "daily_exam_next",
+            )
+          } else {
+            ToyButton(
+              text = "終了",
+              onClick = onFinishSession,
+              containerColor = MintPrimary,
+              icon = Icons.Rounded.CheckCircle,
+              modifier = Modifier.weight(1f),
+              testTag = "daily_exam_finish_session",
+            )
+          }
+        }
+
+        if (state.currentIndex < total - 1 && answeredCount == total) {
+          ToyButton(
+            text = "終了",
+            onClick = onFinishSession,
+            containerColor = MintPrimary,
+            icon = Icons.Rounded.CheckCircle,
+            modifier = Modifier.fillMaxWidth(),
+            testTag = "daily_exam_finish_session",
+          )
+        }
+
+        Spacer(Modifier.height(8.dp))
+      }
     }
   }
 }
@@ -661,11 +800,11 @@ private fun DailyExamBreak(
     horizontalAlignment = Alignment.CenterHorizontally,
     verticalArrangement = Arrangement.Center,
   ) {
-    ToyCard(
+    Surface(
       modifier = Modifier.widthIn(max = 480.dp).fillMaxWidth(),
-      containerColor = SkyLight,
-      lipColor = SkyPrimary,
-      cornerRadius = 28.dp,
+      shape = RoundedCornerShape(24.dp),
+      color = MaterialTheme.colorScheme.surface,
+      border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
     ) {
       Column(
         modifier = Modifier.fillMaxWidth().padding(24.dp),
@@ -675,7 +814,7 @@ private fun DailyExamBreak(
         Text(
           text = "Jeda Sebentar",
           style = MaterialTheme.typography.headlineSmall,
-          color = SkyDark,
+          color = MaterialTheme.colorScheme.onSurface,
         )
         Text(
           text = formatClock(state.breakRemainingSeconds),
@@ -687,7 +826,7 @@ private fun DailyExamBreak(
           Text(
             text = "Berikutnya: ${nextSession.spec.title} (${nextSession.spec.durationMinutes} menit)",
             style = MaterialTheme.typography.bodyLarge,
-            color = SkyDark,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center,
           )
         }
@@ -891,7 +1030,7 @@ private fun saveCertificate(context: Context, bitmap: Bitmap): String {
         )
       }
     val resolver = context.contentResolver
-    val uri = resolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values)
+    val uri = resolver.insert(MediaStore.Images.EXTERNAL_CONTENT_URI, values)
     if (uri != null) {
       resolver.openOutputStream(uri)?.use { stream ->
         bitmap.compress(Bitmap.CompressFormat.PNG, 100, stream)
