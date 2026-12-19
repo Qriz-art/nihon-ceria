@@ -1030,7 +1030,7 @@ private fun saveCertificate(context: Context, bitmap: Bitmap): String {
         )
       }
     val resolver = context.contentResolver
-    val uri = resolver.insert(MediaStore.Images.EXTERNAL_CONTENT_URI, values)
+    val uri = resolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values)
     if (uri != null) {
       resolver.openOutputStream(uri)?.use { stream ->
         bitmap.compress(Bitmap.CompressFormat.PNG, 100, stream)
